@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings | LeadSphere</title>
+    <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar" aria-label="Main navigation">
+            <a class="brand-lockup" href="/dashboard">
+                <span class="brand-mark small logo-icon">
+                    <img src="/logo-icon.png" alt="LeadSphere">
+                </span>
+                <div class="brand-text">
+                    <span class="brand-title">LeadSphere</span>
+                    <span class="brand-badge">Find • Manage • Grow</span>
+                </div>
+            </a>
+            <nav class="nav-list">
+                <a class="nav-link" href="/dashboard">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    <span>Dashboard</span>
+                </a>
+                <a class="nav-link" href="/leads">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <span>Lead Finder</span>
+                </a>
+                <a class="nav-link" href="/saved-leads">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <span>Saved Leads</span>
+                </a>
+                <a class="nav-link" href="/profile">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Profile</span>
+                </a>
+                <a class="nav-link active" href="/settings">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    <span>Settings</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="ghost-button logout-button" type="button" data-logout>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="workspace">
+            <header class="page-header">
+                <div>
+                    <div class="eyebrow-chip">Configuration</div>
+                    <h1>Preferences &amp; Data Control</h1>
+                </div>
+                <div class="user-chip">
+                    <span id="userInitials" class="user-avatar">LS</span>
+                    <div class="user-meta">
+                        <strong id="userName">User</strong>
+                        <small id="userEmail">user@example.com</small>
+                    </div>
+                </div>
+            </header>
+
+            <div id="settingsMessage" class="settings-message"></div>
+
+            <section class="settings-grid">
+                <!-- Appearance Settings -->
+                <form id="appearanceSettingsForm" class="panel settings-card">
+                    <div class="section-head">
+                        <div>
+                            <h2><svg class="section-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a7 7 0 0 0-7 7c0 2 2 3 2 4.5 0 2-2 2.5-2 4.5a5 5 0 0 0 7 2c5 0 7-4 7-9a9 9 0 0 0-7-9z"></path></svg>Appearance &amp; Theme</h2>
+                            <p class="subtext compact">Customize the visual theme of the platform.</p>
+                        </div>
+                    </div>
+                    <label>
+                        Theme Mode
+                        <select name="theme">
+                            <option value="light">Light Mode (Clean Crisp)</option>
+                            <option value="dark">Dark Mode (High Contrast)</option>
+                        </select>
+                    </label>
+                    <div style="margin-top: 16px;">
+                        <button type="submit" class="button" style="min-height: 40px;">Apply Theme</button>
+                    </div>
+                </form>
+
+                <!-- AI Sales Assistant Settings -->
+                <form id="aiSettingsForm" class="panel settings-card">
+                    <div class="section-head">
+                        <div>
+                            <h2><svg class="section-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>AI Sales Outreach Configuration</h2>
+                            <p class="subtext compact">Set your product or service offer and default pitch tone for 1-click pitches.</p>
+                        </div>
+                    </div>
+                    <label>
+                        Your Value Proposition / Service Offering:
+                        <input type="text" name="aiOffering" placeholder="e.g. Website Design, Local SEO & Automated Booking Systems" value="Website Design, Local SEO & Automated Booking Systems">
+                    </label>
+                    <label style="margin-top: 12px;">
+                        Default Pitch Tone:
+                        <select name="aiTone">
+                            <option value="professional" selected>Professional B2B (Polite, structured, consultative)</option>
+                            <option value="casual">Casual &amp; Direct (Modern, friendly, conversational)</option>
+                            <option value="roi">High-ROI &amp; Urgent (Results-focused, bottleneck-driven)</option>
+                        </select>
+                    </label>
+                    <div style="margin-top: 16px;">
+                        <button type="submit" class="button" style="min-height: 40px;">Save AI Sales Preferences</button>
+                    </div>
+                </form>
+
+                <!-- Notification Settings -->
+                <form id="notificationSettingsForm" class="panel settings-card">
+                    <div class="section-head">
+                        <div>
+                            <h2><svg class="section-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>Notification Preferences</h2>
+                            <p class="subtext compact">Stay informed about scraper progress and completion.</p>
+                        </div>
+                    </div>
+                    <div class="checkbox-grid" style="grid-template-columns: 1fr;" aria-label="Notification settings">
+                        <label>
+                            <input type="checkbox" name="scrapeComplete">
+                            <span>Desktop notification when scraping completes</span>
+                        </label>
+                        <label>
+                            <input type="checkbox" name="errorAlert">
+                            <span>Alert popup on scraping errors</span>
+                        </label>
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <button type="submit" class="button" style="min-height: 40px;">Save Notification Preferences</button>
+                    </div>
+                </form>
+
+                <!-- Export Settings -->
+                <form id="exportSettingsForm" class="panel settings-card">
+                    <div class="section-head">
+                        <div>
+                            <h2><svg class="section-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Export Defaults</h2>
+                            <p class="subtext compact">Set your preferred format and included fields for fast downloads.</p>
+                        </div>
+                    </div>
+                    <label>
+                        Default Format
+                        <select name="defaultFormat">
+                            <option value="xlsx">Microsoft Excel (.xlsx)</option>
+                            <option value="csv">Standard CSV (.csv)</option>
+                            <option value="pdf">PDF Document (.pdf)</option>
+                            <option value="docx">Word DOCX (.docx)</option>
+                        </select>
+                    </label>
+                    <div style="margin-top: 14px;">
+                        <span style="font-size: 13px; font-weight: 700; color: var(--text); display: block; margin-bottom: 8px;">Default Included Columns:</span>
+                        <div class="checkbox-grid" aria-label="Fields to export">
+                            <label><input type="checkbox" name="fields" value="Phone"> Phone Numbers</label>
+                            <label><input type="checkbox" name="fields" value="Email"> Verified Emails</label>
+                            <label><input type="checkbox" name="fields" value="Website"> Business Websites</label>
+                            <label><input type="checkbox" name="fields" value="Address"> Full Street Address</label>
+                            <label><input type="checkbox" name="fields" value="Rating"> Ratings &amp; Stars</label>
+                            <label><input type="checkbox" name="fields" value="Reviews"> Review Counts</label>
+                            <label><input type="checkbox" name="fields" value="Category"> Business Category</label>
+                            <label><input type="checkbox" name="fields" value="PinCode"> Postal Pincode</label>
+                            <label><input type="checkbox" name="fields" value="OpeningHours"> Business Hours</label>
+                        </div>
+                    </div>
+                    <div style="margin-top: 16px;">
+                        <button type="submit" class="button" style="min-height: 40px;">Save Export Preferences</button>
+                    </div>
+                </form>
+
+                <!-- Account Security -->
+                <form id="securitySettingsForm" class="panel settings-card">
+                    <div class="section-head">
+                        <div>
+                            <h2><svg class="section-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>Security &amp; Sessions</h2>
+                            <p class="subtext compact">Update your account credentials or invalidate active sessions.</p>
+                        </div>
+                    </div>
+                    <label>
+                        New Password
+                        <input name="password" type="password" placeholder="Enter new password" autocomplete="new-password">
+                    </label>
+                    <div style="display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap;">
+                        <button type="submit" class="button" style="min-height: 40px;">Update Password</button>
+                        <button type="button" class="ghost-button" data-logout-all style="min-height: 40px;">Log Out All Devices</button>
+                    </div>
+                </form>
+
+                <!-- Database Maintenance -->
+                <section class="panel settings-card">
+                    <div class="section-head">
+                        <div>
+                            <h2><svg class="section-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>Database Maintenance &amp; Backup</h2>
+                            <p class="subtext compact">Backup all indexed leads or safely purge the local database.</p>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 20px;">
+                        <a class="button secondary-button" href="/api/database-backup" download>
+                            <svg class="inline-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Download Database JSON Backup
+                        </a>
+                        <label class="button secondary-button" style="cursor: pointer; margin: 0;">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>Restore Database Backup
+                            <input id="restoreDataInput" type="file" accept=".json" style="display: none;">
+                        </label>
+                    </div>
+
+                    <div style="border-top: 1px solid var(--line); padding-top: 16px;">
+                        <span style="font-size: 13px; font-weight: 700; color: var(--danger); display: block; margin-bottom: 6px;">Danger Zone: Purge Database</span>
+                        <p class="subtext" style="font-size: 12px; margin-bottom: 12px;">Type <strong>DELETE</strong> below and click the button to permanently clear stored leads and searches.</p>
+                        <div style="display: flex; gap: 10px; max-width: 400px;">
+                            <input id="deleteLeadsConfirm" placeholder="Type DELETE to confirm">
+                            <button id="deleteAllLeadsButton" type="button" class="danger-button" style="min-height: 44px;">Purge</button>
+                        </div>
+                    </div>
+                </section>
+            </section>
+        </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+        <a class="mobile-nav-item" href="/dashboard">
+            <svg class="mobile-nav-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <span class="mobile-nav-label">Dashboard</span>
+        </a>
+        <a class="mobile-nav-item" href="/leads">
+            <svg class="mobile-nav-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <span class="mobile-nav-label">Lead Finder</span>
+        </a>
+        <a class="mobile-nav-item" href="/saved-leads">
+            <svg class="mobile-nav-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+            <span class="mobile-nav-label">Saved</span>
+        </a>
+        <a class="mobile-nav-item" href="/profile">
+            <svg class="mobile-nav-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            <span class="mobile-nav-label">Profile</span>
+        </a>
+        <a class="mobile-nav-item active" href="/settings">
+            <svg class="mobile-nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            <span class="mobile-nav-label">Settings</span>
+        </a>
+    </nav>
+</body>
+</html>
