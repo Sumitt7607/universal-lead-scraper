@@ -54,7 +54,14 @@ async function initMongoDB() {
             connectTimeoutMS: 10000
         });
         await mongoClient.connect();
-        const dbName = process.env.MONGODB_DB_NAME || "leadsphere";
+        let dbName = process.env.MONGODB_DB_NAME || "leadsphere";
+        try {
+            const parsedUri = new URL(uri.replace("mongodb+srv://", "https://").replace("mongodb://", "http://"));
+            const uriDb = parsedUri.pathname.replace(/^\//, "").trim();
+            if (uriDb) {
+                dbName = uriDb.toLowerCase();
+            }
+        } catch (_) {}
         mongoDb = mongoClient.db(dbName);
         mongoConnected = true;
         console.log(`[DATABASE] Connected to MongoDB Atlas (database: ${dbName})!`);
