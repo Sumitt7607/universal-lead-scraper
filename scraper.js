@@ -20,6 +20,7 @@ const {
     writeDatabase
 } = require("./database");
 const aiEngine = require("./ai-engine");
+const crmDb = require("./crm-db");
 
 function loadLocalEnvFile() {
     const envPath = path.join(__dirname, ".env");
@@ -3724,6 +3725,144 @@ async function handleRequest(req, res) {
             leads,
             filters: { business, city, q: query, scope }
         });
+        return;
+    }
+
+    // ==========================================
+    // CRM REAL-TIME PIPELINE & TEAM API ROUTES
+    // ==========================================
+    if (url.pathname === "/api/crm/data") {
+        let data = crmDb.getCrmData();
+        if (!data.leads || data.leads.length === 0) {
+            try {
+                const stored = getDatabaseLeads({}).slice(0, 45);
+                if (stored.length > 0) {
+                    const team = data.team;
+                    const seeded = stored.map((l, idx) => {
+                        let stage = "cold";
+                        if (idx % 10 === 0) stage = "won";
+                        else if (idx % 5 === 0) stage = "hot";
+                        else if (idx % 3 === 0) stage = "warm";
+                        const assignedMember = team[idx % team.length];
+                        return {
+                            Name: l.Name || "Prospect Business",
+                            Phone: l.Phone || "",
+                            Email: l.Email || "",
+                            Address: l.Address || "",
+                            City: l.City || "India",
+                            Category: l.Category || "Business Services",
+                            Rating: l.Rating || "4.5",
+                            ReviewCount: l.ReviewCount || l.Reviews || "12",
+                            Website: l.Website || "",
+                            GoogleMapsUrl: l.GoogleMapsUrl || "",
+                            stage: stage,
+                            assignee: assignedMember ? assignedMember.name : "Unassigned",
+                            assigneeEmail: assignedMember ? assignedMember.email : "",
+                            notes: "Auto-synced from database"
+                        };
+                    });
+                    for (const s of seeded) {
+                        crmDb.addCrmLead(s);
+                    }
+                    data = crmDb.getCrmData();
+                }
+            } catch (_) {}
+        }
+        sendJson(res, 200, { ok: true, team: data.team, leads: data.leads });
+        return;
+    }
+
+    if (url.pathname === "/api/crm/lead") {
+        if (req.method === "POST") {
+            try {
+                const bodyStr = await readRequestBody(req);
+                const leadData = JSON.parse(bodyStr || "{}");
+                const created = crmDb.addCrmLead(leadData);
+                sendJson(res, 201, { ok: true, lead: created });
+            } catch (err) {
+                sendJson(res, 400, { ok: false, error: err.message });
+            }
+            return;
+        }
+
+        if (req.method === "PUT") {
+            try {
+                const bodyStr = await readRequestBody(req);
+                const { id, ...updates } = JSON.parse(bodyStr || "{}");
+                if (!id) {
+                    sendJson(res, 400, { ok: false, error: "Lead ID is required." });
+                    return;
+                }
+                const updated = crmDb.updateCrmLead(id, updates);
+                if (!updated) {
+                    sendJson(res, 404, { ok: false, error: "Lead not found." });
+                    return;
+                }
+                sendJson(res, 200, { ok: true, lead: updated });
+            } catch (err) {
+                sendJson(res, 400, { ok: false, error: err.message });
+            }
+            return;
+        }
+
+        if (req.method === "DELETE") {
+            const id = url.searchParams.get("id");
+            if (!id) {
+                sendJson(res, 400, { ok: false, error: "Lead ID is required." });
+                return;
+            }
+            const deleted = crmDb.deleteCrmLead(id);
+            sendJson(res, 200, { ok: true, deleted });
+            return;
+        }
+    }
+
+    if (url.pathname === "/api/crm/team") {
+        if (req.method === "GET") {
+            const data = crmDb.getCrmData();
+            sendJson(res, 200, { ok: true, team: data.team });
+            return;
+        }
+
+        if (req.method === "POST") {
+            try {
+                const bodyStr = await readRequestBody(req);
+                const { name, email, role } = JSON.parse(bodyStr || "{}");
+                const member = crmDb.addCrmTeamMember({ name, email, role });
+                sendJson(res, 201, { ok: true, member });
+            } catch (err) {
+                sendJson(res, 400, { ok: false, error: err.message });
+            }
+            return;
+        }
+
+        if (req.method === "DELETE") {
+            const id = url.searchParams.get("id") || url.searchParams.get("email");
+            if (!id) {
+                sendJson(res, 400, { ok: false, error: "Team member ID or email required." });
+                return;
+            }
+            const deleted = crmDb.deleteCrmTeamMember(id);
+            sendJson(res, 200, { ok: true, deleted });
+            return;
+        }
+    }
+
+    if (url.pathname === "/api/crm/import-scraped") {
+        if (req.method !== "POST") {
+            sendJson(res, 405, { error: "POST required" });
+            return;
+        }
+        try {
+            const bodyStr = await readRequestBody(req);
+            const { limit = 50, defaultAssignee = "Unassigned" } = JSON.parse(bodyStr || "{}");
+            const stored = getDatabaseLeads({}).slice(0, Math.min(200, limit));
+            const count = crmDb.importScrapedLeadsToCrm(stored, defaultAssignee);
+            const data = crmDb.getCrmData();
+            sendJson(res, 200, { ok: true, importedCount: count, totalLeads: data.leads.length });
+        } catch (err) {
+            sendJson(res, 400, { ok: false, error: err.message });
+        }
         return;
     }
 

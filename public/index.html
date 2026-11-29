@@ -31,11 +31,16 @@
             <form id="loginForm" class="auth-form" data-auth-panel="login">
                 <div>
                     <h2>Welcome back</h2>
-                    <p class="form-note">Use your registered email, or enter any email to start a local demo session.</p>
+                    <p class="form-note">Use your registered team email (e.g. <strong>xyz@gmail.com</strong>) to access assigned leads directly.</p>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;margin:8px 0 12px;flex-wrap:wrap;">
+                    <span style="font-size:11px;color:var(--text-muted);font-weight:600;">Quick Test:</span>
+                    <button type="button" class="ghost-button" style="font-size:11px;padding:3px 8px;border-radius:6px;" onclick="document.querySelector('#loginForm input[name=email]').value='xyz@gmail.com';document.querySelector('#loginForm input[name=password]').value='123456';">Sumit (xyz@gmail.com)</button>
+                    <button type="button" class="ghost-button" style="font-size:11px;padding:3px 8px;border-radius:6px;" onclick="document.querySelector('#loginForm input[name=email]').value='admin@leadsphere.com';document.querySelector('#loginForm input[name=password]').value='admin123';">Admin</button>
                 </div>
                 <label>
                     Email
-                    <input name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+                    <input name="email" type="email" placeholder="xyz@gmail.com" required autocomplete="email">
                 </label>
                 <label>
                     Password

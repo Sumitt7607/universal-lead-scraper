@@ -1,17 +1,23 @@
 @echo off
-title Lead Scraper Server
+title Lead Scraper - Auto Restart Server
 color 0A
-echo.
-echo  ========================================
-echo    Universal Lead Scraper - Server
-echo  ========================================
-echo.
-echo  Starting server... Keep this window open!
-echo  Open your browser to: http://localhost:3001
-echo.
 cd /d "%~dp0"
-node scraper.js
+
+:restart
+cls
 echo.
-echo  Server stopped. Press any key to restart...
-pause >nul
-goto :eof
+echo  ==========================================
+echo    Universal Lead Scraper  ^|  Auto-Restart
+echo  ==========================================
+echo.
+echo  Server running at: http://localhost:3001
+echo  Close this window to STOP the server.
+echo  It will auto-restart if it ever stops.
+echo.
+echo  [%DATE% %TIME%] Starting...
+echo.
+node --max-old-space-size=512 scraper.js
+echo.
+echo  [%DATE% %TIME%] Server stopped (exit %ERRORLEVEL%). Restarting in 3s...
+timeout /t 3 /nobreak >nul
+goto restart

@@ -57,7 +57,7 @@
                     <h1>CRM Pipeline &amp; Lead Management</h1>
                     <p class="subtext compact">Assign extracted leads to team members, qualify prospects, and drag &amp; drop across Cold, Warm, Hot, and Closed deals.</p>
                 </div>
-                <div class="user-chip">
+                <div class="user-chip" onclick="openSwitchUserModal()" style="cursor:pointer;" title="Click to switch account / login">
                     <span id="userInitials" class="user-avatar">LS</span>
                     <div class="user-meta">
                         <strong id="userName">User</strong>
@@ -65,6 +65,41 @@
                     </div>
                 </div>
             </header>
+
+            <!-- Active Team Member Session & Quick Filter Bar -->
+            <section class="crm-session-strip">
+                <div class="crm-session-user-info">
+                    <span class="crm-session-avatar" id="crmCurrentAvatar">S</span>
+                    <div>
+                        <div class="crm-session-name-row">
+                            <span class="crm-session-label">Current Member:</span>
+                            <strong id="crmCurrentName">Sumit</strong>
+                            <span class="crm-role-badge" id="crmCurrentRole">Sales Lead</span>
+                        </div>
+                        <small id="crmCurrentEmail" class="crm-session-email">xyz@gmail.com</small>
+                    </div>
+                </div>
+
+                <div class="crm-session-controls">
+                    <div class="crm-scope-toggle">
+                        <button type="button" class="crm-scope-btn active" id="btnScopeMyLeads" onclick="setCrmScopeFilter('mine')">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            <span id="txtScopeMyLeads">My Assigned Leads</span>
+                            <span class="crm-scope-count" id="countMyLeads">0</span>
+                        </button>
+                        <button type="button" class="crm-scope-btn" id="btnScopeAllLeads" onclick="setCrmScopeFilter('all')">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                            <span>All Pipeline Leads</span>
+                            <span class="crm-scope-count" id="countAllLeads">0</span>
+                        </button>
+                    </div>
+
+                    <button type="button" class="ghost-button crm-switch-user-btn" onclick="openSwitchUserModal()">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+                        <span>Switch Account</span>
+                    </button>
+                </div>
+            </section>
 
             <!-- CRM Pipeline Metric Cards -->
             <section class="crm-metrics-strip">
@@ -141,21 +176,31 @@
 
                 <div class="crm-toolbar-right">
                     <div class="crm-assignee-filter-group">
-                        <label for="crmAssigneeFilter">Assignee:</label>
+                        <label for="crmAssigneeFilter">Filter Assignee:</label>
                         <select id="crmAssigneeFilter" onchange="onCrmFilterChange()">
                             <option value="all">All Team Members</option>
                             <option value="Unassigned">Unassigned</option>
                         </select>
                     </div>
 
-                    <button type="button" class="ghost-button" onclick="promptAddTeamMember()">
-                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
-                        <span>Add Member</span>
+                    <button type="button" class="crm-btn-add-lead" onclick="openAddLeadModal()">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        <span>Add Lead</span>
                     </button>
 
-                    <button type="button" class="primary-button" style="background:#4f46e5;color:#fff;border-radius:10px;padding:8px 16px;" onclick="exportCrmPipeline()">
+                    <button type="button" class="ghost-button" onclick="openAddTeamMemberModal()">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                        <span>+ Member</span>
+                    </button>
+
+                    <button type="button" class="ghost-button" onclick="triggerImportScrapedLeads()" title="Import freshly scraped leads into CRM">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                        <span>Sync Scraped</span>
+                    </button>
+
+                    <button type="button" class="ghost-button" onclick="exportCrmPipeline()" title="Download CSV">
                         <svg class="inline-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        <span>Export CRM</span>
+                        <span>Export CSV</span>
                     </button>
                 </div>
             </section>
@@ -256,6 +301,138 @@
                 </div>
             </section>
         </main>
+    </div>
+
+    <!-- Modal 1: Add Custom Lead -->
+    <div id="modalAddLead" class="crm-modal-overlay hidden" onclick="if(event.target===this) closeAddLeadModal()">
+        <div class="crm-modal-card">
+            <div class="crm-modal-header">
+                <div>
+                    <h3 style="margin:0;font-size:18px;font-weight:700;">Add Custom Prospect Lead</h3>
+                    <p class="subtext compact" style="margin:4px 0 0;">Enter lead information to add it to your live pipeline.</p>
+                </div>
+                <button type="button" class="crm-modal-close" onclick="closeAddLeadModal()">&times;</button>
+            </div>
+            <form id="formAddLead" onsubmit="handleCreateLeadSubmit(event)">
+                <div class="crm-modal-grid">
+                    <label class="crm-modal-field full-width">
+                        <span>Business Name *</span>
+                        <input type="text" id="addLeadName" required placeholder="e.g. Apex Dental Clinic / Royal Architects">
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Phone Number</span>
+                        <input type="text" id="addLeadPhone" placeholder="e.g. +91 98765 43210">
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Email Address</span>
+                        <input type="email" id="addLeadEmail" placeholder="e.g. contact@business.com">
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>City / Area</span>
+                        <input type="text" id="addLeadCity" placeholder="e.g. Delhi, Jaipur, Mumbai">
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Category / Trade</span>
+                        <input type="text" id="addLeadCategory" placeholder="e.g. Dental Clinic, Gym, Interior">
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Assign To Member</span>
+                        <select id="addLeadAssignee"></select>
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Initial Stage</span>
+                        <select id="addLeadStage">
+                            <option value="cold">❄️ Cold Leads (Outreach)</option>
+                            <option value="warm">🔥 Warm Leads (Conversation)</option>
+                            <option value="hot">⚡ Hot Deals (Meeting / Pitch)</option>
+                            <option value="won">🏆 Closed / Won (Customer)</option>
+                        </select>
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Rating (0 to 5)</span>
+                        <input type="number" step="0.1" min="1" max="5" id="addLeadRating" placeholder="4.8">
+                    </label>
+                    <label class="crm-modal-field">
+                        <span>Website URL</span>
+                        <input type="url" id="addLeadWebsite" placeholder="https://example.com">
+                    </label>
+                    <label class="crm-modal-field full-width">
+                        <span>Prospect Notes / Context</span>
+                        <textarea id="addLeadNotes" rows="2" placeholder="e.g. Spoke to owner on WhatsApp, interested in SEO / web development pitch next Monday."></textarea>
+                    </label>
+                </div>
+                <div class="crm-modal-actions">
+                    <button type="button" class="secondary-button" onclick="closeAddLeadModal()">Cancel</button>
+                    <button type="submit" class="primary-button" style="background:#4f46e5;color:#fff;">+ Add to Live Pipeline</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 2: Add Team Member -->
+    <div id="modalAddTeamMember" class="crm-modal-overlay hidden" onclick="if(event.target===this) closeAddTeamMemberModal()">
+        <div class="crm-modal-card" style="max-width:480px;">
+            <div class="crm-modal-header">
+                <div>
+                    <h3 style="margin:0;font-size:18px;font-weight:700;">Add Team Member</h3>
+                    <p class="subtext compact" style="margin:4px 0 0;">Add a new sales or outreach member to assign leads.</p>
+                </div>
+                <button type="button" class="crm-modal-close" onclick="closeAddTeamMemberModal()">&times;</button>
+            </div>
+            <form id="formAddTeamMember" onsubmit="handleCreateTeamMemberSubmit(event)">
+                <div class="crm-modal-grid">
+                    <label class="crm-modal-field full-width">
+                        <span>Member Full Name *</span>
+                        <input type="text" id="addMemberName" required placeholder="e.g. Sumit, Priya, Rahul">
+                    </label>
+                    <label class="crm-modal-field full-width">
+                        <span>Member Email Address *</span>
+                        <input type="email" id="addMemberEmail" required placeholder="e.g. xyz@gmail.com">
+                    </label>
+                    <label class="crm-modal-field full-width">
+                        <span>Role / Title</span>
+                        <input type="text" id="addMemberRole" placeholder="e.g. Sales Lead, SDR, Closer, Account Executive" value="Sales Representative">
+                    </label>
+                </div>
+                <div class="crm-modal-actions">
+                    <button type="button" class="secondary-button" onclick="closeAddTeamMemberModal()">Cancel</button>
+                    <button type="submit" class="primary-button" style="background:#4f46e5;color:#fff;">Save Team Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Switch Active Account / Login -->
+    <div id="modalSwitchUser" class="crm-modal-overlay hidden" onclick="if(event.target===this) closeSwitchUserModal()">
+        <div class="crm-modal-card" style="max-width:520px;">
+            <div class="crm-modal-header">
+                <div>
+                    <h3 style="margin:0;font-size:18px;font-weight:700;">Switch Active Account / Member</h3>
+                    <p class="subtext compact" style="margin:4px 0 0;">Pick your profile to see only your assigned leads, or enter any email.</p>
+                </div>
+                <button type="button" class="crm-modal-close" onclick="closeSwitchUserModal()">&times;</button>
+            </div>
+
+            <div style="margin-bottom:18px;">
+                <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-muted);display:block;margin-bottom:8px;">Registered Team Members (1-Click Login):</span>
+                <div id="switchUserMemberList" class="crm-member-switch-grid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <div class="crm-divider-text"><span>OR LOGIN WITH CUSTOM EMAIL</span></div>
+
+            <form id="formQuickLogin" onsubmit="handleQuickLoginSubmit(event)" style="margin-top:14px;">
+                <label class="crm-modal-field full-width">
+                    <span>Email Address</span>
+                    <input type="email" id="quickLoginEmail" required placeholder="e.g. xyz@gmail.com">
+                </label>
+                <div class="crm-modal-actions" style="margin-top:12px;">
+                    <button type="button" class="secondary-button" onclick="closeSwitchUserModal()">Close</button>
+                    <button type="submit" class="primary-button" style="background:#4f46e5;color:#fff;">Login &amp; View My Leads</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- Mobile Bottom Navigation Bar -->
