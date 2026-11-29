@@ -12,6 +12,7 @@ const {
     getDatabaseSearches,
     getDatabaseSummary,
     getExportColumns,
+    inferLeadContextFromFileName,
     initMongoDB,
     readDatabase,
     readExistingLeads,

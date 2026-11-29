@@ -451,6 +451,13 @@ function getDatabaseLeads(filters = {}) {
         .sort((a, b) => String(a.Name || "").localeCompare(String(b.Name || "")));
 }
 
+function isJunkExportColumn(col) {
+    if (!col || typeof col !== "string") return true;
+    const trimmed = col.trim();
+    if (!trimmed || trimmed.startsWith("_") || trimmed.startsWith("Detail") || trimmed.startsWith("__EMPTY")) return true;
+    return false;
+}
+
 function getExportColumns(leads = []) {
     const columns = [...EXPORT_COLUMNS];
     const knownColumns = new Set(columns);
@@ -458,7 +465,7 @@ function getExportColumns(leads = []) {
 
     for (const lead of leads) {
         for (const column of Object.keys(lead || {})) {
-            if (INTERNAL_COLUMNS.has(column) || REMOVED_LEAD_COLUMNS.has(column) || knownColumns.has(column) || aliasColumns.has(column)) continue;
+            if (INTERNAL_COLUMNS.has(column) || REMOVED_LEAD_COLUMNS.has(column) || isJunkExportColumn(column) || knownColumns.has(column) || aliasColumns.has(column)) continue;
             knownColumns.add(column);
             columns.push(column);
         }
@@ -494,6 +501,7 @@ module.exports = {
     getDatabaseSearches,
     getDatabaseSummary,
     getExportColumns,
+    inferLeadContextFromFileName,
     initMongoDB,
     normalizeLeadValue,
     readDatabase,
