@@ -7,6 +7,7 @@
     "load-test": "node load-test.js"
   },
   "dependencies": {
+    "mongodb": "^7.9.1",
     "puppeteer": "^24.42.0",
     "readline-sync": "^1.4.10",
     "xlsx": "^0.18.5"

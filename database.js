@@ -1,6 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 const XLSX = require("xlsx");
+let MongoClient = null;
+try {
+    MongoClient = require("mongodb").MongoClient;
+} catch (_) {}
 
 const DATA_DIR = path.join(__dirname, "data");
 const DB_PATH = path.join(DATA_DIR, "leads-db.json");
@@ -26,6 +30,104 @@ let databaseCache = null;
 let databaseCacheSignature = "";
 let importCache = null;
 let importCacheCheckedAt = 0;
+
+let mongoClient = null;
+let mongoDb = null;
+let mongoConnected = false;
+
+async function initMongoDB() {
+    const uri = process.env.MONGODB_URI || process.env.MONGO_URI || process.env.MONGODB_URL;
+    if (!uri) {
+        console.log("[DATABASE] No MONGODB_URI provided. Running in local JSON database mode.");
+        return;
+    }
+
+    if (!MongoClient) {
+        console.warn("[DATABASE] mongodb driver not found, staying in local JSON mode.");
+        return;
+    }
+
+    try {
+        console.log("[DATABASE] Connecting to MongoDB Atlas...");
+        mongoClient = new MongoClient(uri, {
+            serverSelectionTimeoutMS: 5000,
+            connectTimeoutMS: 10000
+        });
+        await mongoClient.connect();
+        const dbName = process.env.MONGODB_DB_NAME || "leadsphere";
+        mongoDb = mongoClient.db(dbName);
+        mongoConnected = true;
+        console.log(`[DATABASE] Connected to MongoDB Atlas (database: ${dbName})!`);
+
+        await syncWithMongoDB();
+    } catch (err) {
+        console.warn("[DATABASE] MongoDB connection failed, staying in local JSON mode:", err.message);
+        mongoConnected = false;
+    }
+}
+
+async function syncWithMongoDB() {
+    if (!mongoConnected || !mongoDb) return;
+
+    try {
+        const leadsCol = mongoDb.collection("leads");
+        const searchesCol = mongoDb.collection("searches");
+
+        const remoteCount = await leadsCol.countDocuments();
+        const localDb = readDatabase();
+
+        if (remoteCount > 0) {
+            console.log(`[DATABASE] Syncing ${remoteCount} leads from MongoDB Atlas...`);
+            const remoteLeads = await leadsCol.find({}).limit(50000).toArray();
+            upsertLeadsInDatabase(localDb, remoteLeads);
+
+            const remoteSearches = await searchesCol.find({}).sort({ createdAt: -1 }).limit(200).toArray();
+            if (remoteSearches.length > 0) {
+                localDb.searches = remoteSearches;
+            }
+            writeDatabase(localDb);
+            console.log(`[DATABASE] Sync complete. Local database has ${localDb.leads.length} leads.`);
+        } else if (localDb.leads.length > 0) {
+            console.log(`[DATABASE] Uploading ${localDb.leads.length} initial leads to MongoDB Atlas...`);
+            const bulkOps = localDb.leads.map(lead => ({
+                updateOne: {
+                    filter: { id: lead.id },
+                    update: { $set: lead },
+                    upsert: true
+                }
+            }));
+
+            for (let i = 0; i < bulkOps.length; i += 1000) {
+                await leadsCol.bulkWrite(bulkOps.slice(i, i + 1000));
+            }
+
+            if (localDb.searches.length > 0) {
+                await searchesCol.insertMany(localDb.searches).catch(() => {});
+            }
+            console.log("[DATABASE] Upload to MongoDB Atlas complete.");
+        }
+    } catch (err) {
+        console.warn("[DATABASE] MongoDB sync error:", err.message);
+    }
+}
+
+function saveToMongoAsync(leads) {
+    if (!mongoConnected || !mongoDb || !leads || !leads.length) return;
+    const leadsCol = mongoDb.collection("leads");
+    const bulkOps = leads.map(lead => ({
+        updateOne: {
+            filter: { id: lead.id },
+            update: { $set: lead },
+            upsert: true
+        }
+    }));
+    leadsCol.bulkWrite(bulkOps).catch(err => console.warn("[DATABASE] MongoDB async save error:", err.message));
+}
+
+function saveSearchToMongoAsync(search) {
+    if (!mongoConnected || !mongoDb || !search) return;
+    mongoDb.collection("searches").insertOne(search).catch(err => console.warn("[DATABASE] MongoDB search async error:", err.message));
+}
 
 function getFileSignature(filePath) {
     try {
@@ -253,6 +355,7 @@ function saveLeadToDatabase(lead, context = {}) {
 
     if (result.changed) {
         writeDatabase(database);
+        saveToMongoAsync([lead]);
     }
 
     return result.leadIds[0] || "";
@@ -260,13 +363,15 @@ function saveLeadToDatabase(lead, context = {}) {
 
 function recordSearchInDatabase(search) {
     const database = readDatabase();
-    database.searches.unshift({
+    const entry = {
         id: `search_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
         ...search,
         createdAt: new Date().toISOString()
-    });
+    };
+    database.searches.unshift(entry);
     database.searches = database.searches.slice(0, 200);
     writeDatabase(database);
+    saveSearchToMongoAsync(entry);
 }
 
 function importLeadFilesIntoDatabase() {
@@ -382,6 +487,7 @@ module.exports = {
     getDatabaseSearches,
     getDatabaseSummary,
     getExportColumns,
+    initMongoDB,
     normalizeLeadValue,
     readDatabase,
     readExistingLeads,

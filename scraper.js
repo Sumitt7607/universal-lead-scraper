@@ -12,6 +12,7 @@ const {
     getDatabaseSearches,
     getDatabaseSummary,
     getExportColumns,
+    initMongoDB,
     readDatabase,
     readExistingLeads,
     recordSearchInDatabase,
@@ -548,8 +549,13 @@ function getBrowserLaunchOptions(options, overrides = {}) {
             "--no-sandbox",
             "--disable-setuid-sandbox",
             "--disable-dev-shm-usage",
+            "--disable-accelerated-2d-canvas",
+            "--no-first-run",
+            "--no-zygote",
+            "--single-process",
+            "--disable-gpu",
             "--disable-extensions",
-            "--disable-gpu"
+            "--js-flags=--max-old-space-size=256"
         ],
         ...overrides
     };
@@ -1780,13 +1786,22 @@ function buildExportFromLeadFile(format, fileName, filters = {}) {
     const lowerName = safeName.toLowerCase();
     const filePath = getLeadFilePath(safeName);
 
-    if ((!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".csv")) || !fs.existsSync(filePath)) {
-        const error = new Error("File not found");
-        error.statusCode = 404;
-        throw error;
+    let rawLeads = [];
+    if (fs.existsSync(filePath)) {
+        rawLeads = readExistingLeads(filePath);
+    } else {
+        const context = inferLeadContextFromFileName(safeName);
+        if (context.business || context.city) {
+            rawLeads = getDatabaseLeads({ business: context.business, city: context.city });
+        }
+        if (!rawLeads || !rawLeads.length) {
+            rawLeads = getDatabaseLeads(filters);
+        }
+        if (!rawLeads || !rawLeads.length) {
+            rawLeads = getDatabaseLeads({});
+        }
     }
 
-    const rawLeads = readExistingLeads(filePath);
     let columns = getExportColumns(rawLeads);
     if (Array.isArray(filters.fields) && filters.fields.length) {
         const requestedColumns = new Set(["Business", "City", "Name", ...filters.fields]);
@@ -2095,23 +2110,56 @@ function listLeadFiles() {
     getDatabaseSummary();
     ensureLeadDetailDir();
 
-    return fs.readdirSync(LEAD_DETAIL_DIR)
-        .filter(fileName => {
-            const lowerName = fileName.toLowerCase();
-            return lowerName.endsWith(".xlsx") || lowerName.endsWith(".csv");
-        })
-        .map(fileName => {
-            const filePath = getLeadFilePath(fileName);
-            const stats = fs.statSync(filePath);
+    const fileMap = new Map();
 
-            return {
-                name: fileName,
-                size: stats.size,
-                sizeLabel: formatFileSize(stats.size),
-                updatedAt: stats.mtime.toISOString()
-            };
-        })
-        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    try {
+        fs.readdirSync(LEAD_DETAIL_DIR)
+            .filter(fileName => {
+                const lowerName = fileName.toLowerCase();
+                return (lowerName.endsWith(".xlsx") || lowerName.endsWith(".csv")) && !fileName.startsWith("~$");
+            })
+            .forEach(fileName => {
+                try {
+                    const filePath = getLeadFilePath(fileName);
+                    const stats = fs.statSync(filePath);
+                    fileMap.set(fileName, {
+                        name: fileName,
+                        size: stats.size,
+                        sizeLabel: formatFileSize(stats.size),
+                        updatedAt: stats.mtime.toISOString()
+                    });
+                } catch (_) {}
+            });
+    } catch (_) {}
+
+    try {
+        const database = readDatabase();
+        if (database && Array.isArray(database.searches)) {
+            for (const search of database.searches) {
+                const fileName = search.fileName || (search.business && search.city ? `${search.business}_${search.city}.xlsx` : "leads.xlsx");
+                if (!fileMap.has(fileName)) {
+                    const leadCount = Number(search.totalLeads || 0);
+                    fileMap.set(fileName, {
+                        name: fileName,
+                        size: Math.max(1024, leadCount * 1200),
+                        sizeLabel: leadCount > 0 ? `${leadCount} leads` : "Available to download",
+                        updatedAt: search.finishedAt || search.startedAt || search.createdAt || new Date().toISOString()
+                    });
+                }
+            }
+        }
+
+        if (fileMap.size === 0 && database && Array.isArray(database.leads) && database.leads.length > 0) {
+            fileMap.set("all_leads.xlsx", {
+                name: "all_leads.xlsx",
+                size: database.leads.length * 1200,
+                sizeLabel: `${database.leads.length} leads`,
+                updatedAt: database.updatedAt || new Date().toISOString()
+            });
+        }
+    } catch (_) {}
+
+    return [...fileMap.values()].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
 function serveStaticFile(res, requestedPath) {
@@ -3882,26 +3930,45 @@ async function handleRequest(req, res) {
             return;
         }
 
-        const fileName = path.basename(url.searchParams.get("file") || "");
+        const fileName = path.basename(url.searchParams.get("file") || "leads.xlsx");
         const filePath = getLeadFilePath(fileName);
         const lowerName = fileName.toLowerCase();
 
-        if ((!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".csv")) || !fs.existsSync(filePath)) {
-            res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-            res.end("File not found");
+        if (fs.existsSync(filePath)) {
+            const contentType = lowerName.endsWith(".csv")
+                ? "text/csv; charset=utf-8"
+                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+            res.writeHead(200, {
+                "Content-Type": contentType,
+                "Content-Disposition": `attachment; filename="${fileName}"`
+            });
+            fs.createReadStream(filePath).pipe(res);
             return;
         }
 
-        const contentType = lowerName.endsWith(".csv")
-            ? "text/csv; charset=utf-8"
-            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        // Virtualized export: Dynamically build file from database leads so it never 404s
+        const exportFormat = lowerName.endsWith(".csv") ? "csv" : "xlsx";
+        try {
+            const exportData = buildExportFromLeadFile(exportFormat, fileName);
+            const { buffer, leads } = exportData;
+            const contentType = exportFormat === "csv"
+                ? "text/csv; charset=utf-8"
+                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-        res.writeHead(200, {
-            "Content-Type": contentType,
-            "Content-Disposition": `attachment; filename="${fileName}"`
-        });
-        fs.createReadStream(filePath).pipe(res);
-        return;
+            res.writeHead(200, {
+                "Content-Type": contentType,
+                "Content-Length": buffer.length,
+                "Content-Disposition": `attachment; filename="${fileName}"`,
+                "X-Lead-Count": String(leads.length)
+            });
+            res.end(buffer);
+            return;
+        } catch (dynError) {
+            res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+            res.end("Export generation error: " + dynError.message);
+            return;
+        }
     }
 
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
@@ -3974,4 +4041,5 @@ process.on("unhandledRejection", reason => {
     try { flushActiveScrape(); } catch (_) {}
 });
 
+initMongoDB().catch(err => console.warn("[DB INIT ERROR]:", err.message));
 startServer(PORT);
