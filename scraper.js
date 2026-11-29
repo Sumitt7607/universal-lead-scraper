@@ -508,8 +508,8 @@ function resolveScrapeOptions(rawOptions = {}) {
         browserLaunchTimeoutMs: Math.floor(parsePositiveNumber(rawOptions.browserLaunchTimeoutMs || process.env.SCRAPE_BROWSER_LAUNCH_TIMEOUT_MS, 120000)),
         headless: ["true", "1", "yes"].includes(String(headlessValue).trim().toLowerCase()),
         strictCityFilter: ["true", "1", "yes"].includes(String(strictCityValue).trim().toLowerCase()),
-        searchConcurrency: Math.floor(parsePositiveNumber(rawOptions.searchConcurrency || process.env.SCRAPE_SEARCH_CONCURRENCY, mode === "max" ? 6 : 3)),
-        detailConcurrency: Math.floor(parsePositiveNumber(rawOptions.detailConcurrency || process.env.SCRAPE_DETAIL_CONCURRENCY, mode === "max" ? 16 : 6)),
+        searchConcurrency: Math.floor(parsePositiveNumber(rawOptions.searchConcurrency || process.env.SCRAPE_SEARCH_CONCURRENCY, (Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.LOW_MEMORY) ? 1 : (mode === "max" ? 6 : 3)))),
+        detailConcurrency: Math.floor(parsePositiveNumber(rawOptions.detailConcurrency || process.env.SCRAPE_DETAIL_CONCURRENCY, (Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.LOW_MEMORY) ? 1 : (mode === "max" ? 16 : 6)))),
         detailOpenAttemptsPerTry: Math.floor(parsePositiveNumber(rawOptions.detailOpenAttemptsPerTry || process.env.SCRAPE_DETAIL_OPEN_ATTEMPTS_PER_TRY, mode === "max" ? 1 : 3)),
         detailNavigationTimeoutMs: Math.floor(parsePositiveNumber(rawOptions.detailNavigationTimeoutMs || process.env.SCRAPE_DETAIL_NAVIGATION_TIMEOUT_MS, mode === "max" ? 7000 : 25000)),
         failedLinkRetries: Math.floor(parseNonNegativeNumber(rawOptions.failedLinkRetries || process.env.SCRAPE_FAILED_LINK_RETRIES, mode === "max" ? 0 : 2)),
@@ -556,6 +556,9 @@ function getBrowserLaunchOptions(options, overrides = {}) {
             "--single-process",
             "--disable-gpu",
             "--disable-extensions",
+            "--disable-background-networking",
+            "--disable-default-apps",
+            "--mute-audio",
             "--js-flags=--max-old-space-size=256"
         ],
         ...overrides
@@ -2449,6 +2452,15 @@ async function collectLinksFromSearch(page, target, linkMap, options) {
         timeout: options.navigationTimeoutMs
     });
 
+    // Auto-dismiss Google consent overlay if it appears in datacenter regions
+    try {
+        const consentBtn = await page.$('form[action*="consent"] button, button[aria-label*="Accept all"], button[aria-label*="Agree"], button[jsname="b3VHJd"]');
+        if (consentBtn) {
+            await consentBtn.click().catch(() => {});
+            await delay(800);
+        }
+    } catch (_) {}
+
     const before = linkMap.size;
     let links = [];
     let scrollInfo = { count: 0, rounds: 0, reachedEnd: false };
@@ -2581,7 +2593,20 @@ async function configureMapsPage(page, options = {}) {
     page.setDefaultNavigationTimeout(navigationTimeoutMs);
     page.setDefaultTimeout(feedTimeoutMs);
 
+    // Desktop Chrome user-agent to prevent HeadlessChrome blocking from datacenter IPs
+    await page.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36").catch(() => {});
+    await page.setExtraHTTPHeaders({
+        "Accept-Language": "en-US,en;q=0.9"
+    }).catch(() => {});
+
+    // Set Google consent cookies to automatically bypass "Before you continue to Google Maps" modal in cloud datacenters
+    await page.setCookie(
+        { name: "SOCS", value: "CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiAo_CmBg", domain: ".google.com", path: "/" },
+        { name: "CONSENT", value: "YES+cb.20230531-04-p0.en+FX+999", domain: ".google.com", path: "/" }
+    ).catch(() => {});
+
     await page.evaluateOnNewDocument(() => {
+        Object.defineProperty(navigator, "webdriver", { get: () => undefined });
         window.open = url => {
             if (url) window.location.href = url;
             return window;
@@ -2995,13 +3020,23 @@ async function scrapeLeads(business, city, rawOptions = {}) {
             lastSaveAt = Date.now();
         };
 
-        const launchDetailBrowser = async () => await puppeteer.launch(getBrowserLaunchOptions(scrapeOptions, {
-            headless: true,
-            defaultViewport: { width: 1366, height: 900 }
-        }));
+        const isLowMemory = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.LOW_MEMORY);
+
+        const launchDetailBrowser = async () => {
+            if (isLowMemory && isBrowserConnected(browser)) {
+                return browser;
+            }
+            return await puppeteer.launch(getBrowserLaunchOptions(scrapeOptions, {
+                headless: true,
+                defaultViewport: { width: 1366, height: 900 }
+            }));
+        };
+
         const createDetailPage = async () => {
             if (!isBrowserConnected(detailBrowser)) {
-                await closeBrowserQuietly(detailBrowser, "detail-browser");
+                if (detailBrowser && detailBrowser !== browser) {
+                    await closeBrowserQuietly(detailBrowser, "detail-browser");
+                }
                 detailBrowser = await launchDetailBrowser();
             }
 
@@ -3011,7 +3046,9 @@ async function scrapeLeads(business, city, rawOptions = {}) {
                 if (!isRecoverablePuppeteerPageError(error)) throw error;
 
                 console.warn(`[detail-browser] Restarting after browser connection error: ${error.message}`);
-                await closeBrowserQuietly(detailBrowser, "detail-browser");
+                if (detailBrowser && detailBrowser !== browser) {
+                    await closeBrowserQuietly(detailBrowser, "detail-browser");
+                }
                 detailBrowser = await launchDetailBrowser();
                 return await createConfiguredMapsPage(detailBrowser, scrapeOptions);
             }
@@ -3641,7 +3678,9 @@ async function scrapeLeads(business, city, rawOptions = {}) {
     } finally {
         flushActiveScrape();
         activeScrapeState = null;
-        await closeBrowserQuietly(detailBrowser, "detail-browser");
+        if (detailBrowser && detailBrowser !== browser) {
+            await closeBrowserQuietly(detailBrowser, "detail-browser");
+        }
         await closeBrowserQuietly(browser, "maps-browser");
     }
 }

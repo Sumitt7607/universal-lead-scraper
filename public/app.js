@@ -24,6 +24,16 @@ const DEFAULT_SESSION = {
     phone: ""
 };
 
+async function parseJsonSafely(response) {
+    if (!response) return null;
+    try {
+        const text = await response.text();
+        return text ? JSON.parse(text) : null;
+    } catch (_) {
+        return null;
+    }
+}
+
 function redirectFilePageToServer() {
     if (window.location.protocol !== "file:") return false;
 
@@ -1140,11 +1150,16 @@ async function setupLeadsPage() {
             if (value !== null) search.set(key, value);
         });
 
-        const response = await fetch("/api/leads?" + search.toString());
-        let data = await response.json();
+        let response = null;
+        try {
+            response = await fetch("/api/leads?" + search.toString());
+        } catch (netErr) {
+            throw new Error("Unable to reach scraper service. Please check your internet connection.");
+        }
 
-        if (!response.ok) {
-            throw new Error(data.error || "Could not scrape leads.");
+        let data = await parseJsonSafely(response);
+        if (!response.ok || !data) {
+            throw new Error(data?.error || `Could not scrape leads (Status ${response?.status || "disconnected"}).`);
         }
 
         let mapAutoShown = false;
@@ -1152,6 +1167,7 @@ async function setupLeadsPage() {
         if (response.status === 202 && data.id) {
             job = data;
 
+            let consecutivePollErrors = 0;
             while (job.status === "running") {
                 const progress = job.progress || {};
                 const phase = progress.phase || "";
@@ -1178,12 +1194,39 @@ async function setupLeadsPage() {
                 setStatus(statusBox, "loading", "Scraping Leads...", progress.message || "Scanning Google Maps listings and extracting details.", stepIdx);
 
                 await wait(3000);
-                const jobResponse = await fetch("/api/scrape-job?id=" + encodeURIComponent(job.id));
-                job = await jobResponse.json();
+
+                let jobResponse = null;
+                try {
+                    jobResponse = await fetch("/api/scrape-job?id=" + encodeURIComponent(job.id));
+                } catch (pollErr) {
+                    consecutivePollErrors++;
+                    console.warn(`[scrape poll] network hiccup (${consecutivePollErrors}/5):`, pollErr.message);
+                    if (consecutivePollErrors >= 5) {
+                        throw new Error("Connection to server lost while scraping. Please refresh the page.");
+                    }
+                    continue;
+                }
 
                 if (!jobResponse.ok) {
-                    throw new Error(job.error || "Could not read scrape progress.");
+                    consecutivePollErrors++;
+                    console.warn(`[scrape poll] server returned ${jobResponse.status} (${consecutivePollErrors}/5)`);
+                    if (consecutivePollErrors >= 5) {
+                        throw new Error(`Server temporarily unavailable (Status ${jobResponse.status}). Please refresh.`);
+                    }
+                    continue;
                 }
+
+                const updatedJob = await parseJsonSafely(jobResponse);
+                if (!updatedJob) {
+                    consecutivePollErrors++;
+                    if (consecutivePollErrors >= 5) {
+                        throw new Error("Unexpected response from scraper service. Please refresh.");
+                    }
+                    continue;
+                }
+
+                consecutivePollErrors = 0;
+                job = updatedJob;
             }
 
             if (job.status === "stopped") {
