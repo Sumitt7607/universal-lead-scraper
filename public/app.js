@@ -1257,15 +1257,422 @@ async function setupLeadsPage() {
     }
 }
 
+/* ==========================================================
+   LEAD MANAGEMENT SYSTEM & CRM KANBAN PIPELINE LOGIC
+   ========================================================== */
+
+const CRM_LEADS_STORAGE_KEY = "leadSphere_crm_leads";
+const CRM_TEAM_STORAGE_KEY = "leadSphere_crm_team";
+const DEFAULT_CRM_TEAM = ["Unassigned", "Alex (SDR)", "Rahul (Sales Lead)", "Priya (Closer)"];
+
+let currentCrmLeads = [];
+let currentCrmView = "kanban";
+
+function getCrmTeam() {
+    try {
+        const stored = localStorage.getItem(CRM_TEAM_STORAGE_KEY);
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+    } catch (_) {}
+    return [...DEFAULT_CRM_TEAM];
+}
+
+function saveCrmTeam(team) {
+    try {
+        localStorage.setItem(CRM_TEAM_STORAGE_KEY, JSON.stringify(team));
+    } catch (_) {}
+}
+
+window.promptAddTeamMember = function() {
+    const name = prompt("Enter new team member name (e.g. Aman, Sneha, John):");
+    if (!name || !name.trim()) return;
+    const cleanName = name.trim();
+    const team = getCrmTeam();
+    if (!team.includes(cleanName)) {
+        team.push(cleanName);
+        saveCrmTeam(team);
+        populateCrmAssigneeFilter();
+        renderCrmKanban();
+        showToast(`Team member "${cleanName}" added successfully!`, "success");
+    } else {
+        showToast(`"${cleanName}" already exists in team.`, "error");
+    }
+};
+
+function populateCrmAssigneeFilter() {
+    const select = document.getElementById("crmAssigneeFilter");
+    if (!select) return;
+    const currentVal = select.value || "all";
+    const team = getCrmTeam();
+    select.innerHTML = '<option value="all">All Team Members</option>' +
+        team.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+    select.value = currentVal;
+}
+
+function getStoredCrmLeads() {
+    try {
+        const stored = localStorage.getItem(CRM_LEADS_STORAGE_KEY);
+        if (stored) {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+    } catch (_) {}
+    return [];
+}
+
+function saveCrmLeads(leads) {
+    currentCrmLeads = leads;
+    try {
+        localStorage.setItem(CRM_LEADS_STORAGE_KEY, JSON.stringify(leads.slice(0, 500)));
+    } catch (_) {}
+}
+
+async function loadInitialCrmLeads() {
+    let leads = getStoredCrmLeads();
+    if (leads.length > 0) {
+        currentCrmLeads = leads;
+        return;
+    }
+
+    try {
+        const res = await fetch("/api/stored-leads?limit=60");
+        if (res.ok) {
+            const data = await res.json();
+            if (data && data.leads && data.leads.length) {
+                const team = getCrmTeam();
+                leads = data.leads.map((l, idx) => {
+                    let stage = "cold";
+                    if (idx % 10 === 0) stage = "won";
+                    else if (idx % 5 === 0) stage = "hot";
+                    else if (idx % 3 === 0) stage = "warm";
+
+                    return {
+                        id: l.id || l._id || "crm_" + idx + "_" + Date.now(),
+                        Name: l.Name || "Business Prospect",
+                        Phone: l.Phone || "",
+                        Email: l.Email || "",
+                        Category: l.Category || "Professional Services",
+                        City: l.City || "India",
+                        Rating: l.Rating || "4.5",
+                        ReviewCount: l.ReviewCount || l.Reviews || "12",
+                        GoogleMapsUrl: l.GoogleMapsUrl || "",
+                        Website: l.Website || "",
+                        stage: stage,
+                        assignee: team[idx % team.length] || "Unassigned",
+                        notes: ""
+                    };
+                });
+                saveCrmLeads(leads);
+                return;
+            }
+        }
+    } catch (_) {}
+
+    const sampleLeads = [
+        { id: "crm_1", Name: "Zenith Dental Care", Phone: "+91 98765 43210", Email: "contact@zenithdental.in", Category: "Dental Clinic", City: "Delhi", Rating: "4.8", ReviewCount: "42", stage: "cold", assignee: "Alex (SDR)" },
+        { id: "crm_2", Name: "Apex Architecture Studio", Phone: "+91 98111 22334", Email: "info@apexstudio.com", Category: "Architect", City: "Mumbai", Rating: "4.9", ReviewCount: "58", stage: "cold", assignee: "Unassigned" },
+        { id: "crm_3", Name: "FitPro Fitness & Gym", Phone: "+91 99887 76655", Email: "trainer@fitpro.in", Category: "Gym & Fitness", City: "Bengaluru", Rating: "4.7", ReviewCount: "35", stage: "warm", assignee: "Rahul (Sales Lead)" },
+        { id: "crm_4", Name: "Modern Living Interiors", Phone: "+91 91234 56789", Email: "hello@modernliving.in", Category: "Interior Design", City: "Noida", Rating: "4.6", ReviewCount: "29", stage: "hot", assignee: "Priya (Closer)" },
+        { id: "crm_5", Name: "TechVision IT Services", Phone: "+91 98712 34567", Email: "deals@techvision.com", Category: "Software & IT", City: "Gurugram", Rating: "4.9", ReviewCount: "84", stage: "won", assignee: "Priya (Closer)" }
+    ];
+    saveCrmLeads(sampleLeads);
+}
+
+window.switchCrmView = function(view) {
+    currentCrmView = view;
+    document.querySelectorAll(".crm-view-btn").forEach(btn => btn.classList.remove("active"));
+    const activeBtn = document.getElementById(view === "kanban" ? "btnViewKanban" : (view === "table" ? "btnViewTable" : "btnViewFiles"));
+    if (activeBtn) activeBtn.classList.add("active");
+
+    const kanban = document.getElementById("crmKanbanView");
+    const table = document.getElementById("crmTableView");
+    const files = document.getElementById("crmFilesView");
+
+    if (kanban) kanban.classList.toggle("hidden", view !== "kanban");
+    if (table) table.classList.toggle("hidden", view !== "table");
+    if (files) files.classList.toggle("hidden", view !== "files");
+
+    if (view === "kanban" || view === "table") {
+        renderCrmKanban();
+    }
+};
+
+window.onCrmFilterChange = function() {
+    renderCrmKanban();
+};
+
+window.onCrmDragStart = function(event, leadId) {
+    event.dataTransfer.setData("text/plain", leadId);
+    event.dataTransfer.effectAllowed = "move";
+    const el = event.currentTarget;
+    if (el) el.classList.add("dragging");
+};
+
+window.onCrmDragOver = function(event) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    event.currentTarget.classList.add("drag-over");
+};
+
+window.onCrmDragLeave = function(event) {
+    event.currentTarget.classList.remove("drag-over");
+};
+
+window.onCrmDrop = function(event, targetStage) {
+    event.preventDefault();
+    event.currentTarget.classList.remove("drag-over");
+    const leadId = event.dataTransfer.getData("text/plain");
+    document.querySelectorAll(".crm-lead-card.dragging").forEach(card => card.classList.remove("dragging"));
+    if (!leadId) return;
+    updateCrmLeadStage(leadId, targetStage);
+};
+
+window.updateCrmLeadStage = function(leadId, newStage) {
+    const lead = currentCrmLeads.find(l => String(l.id) === String(leadId));
+    if (!lead) return;
+    if (lead.stage === newStage) return;
+
+    lead.stage = newStage;
+    saveCrmLeads(currentCrmLeads);
+    renderCrmKanban();
+
+    const stageNames = { cold: "Cold Prospects", warm: "Warm Follow-ups", hot: "Hot Deals", won: "Closed / Won" };
+    showToast(`"${lead.Name}" moved to ${stageNames[newStage] || newStage}!`, "success");
+};
+
+window.updateCrmLeadAssignee = function(leadId, newAssignee) {
+    const lead = currentCrmLeads.find(l => String(l.id) === String(leadId));
+    if (!lead) return;
+
+    lead.assignee = newAssignee;
+    saveCrmLeads(currentCrmLeads);
+    renderCrmKanban();
+    showToast(`"${lead.Name}" assigned to ${newAssignee}!`, "success");
+};
+
+window.openAiPitchForCrmLead = function(leadId) {
+    const lead = currentCrmLeads.find(l => String(l.id) === String(leadId));
+    if (!lead) return;
+    openAiPitchModal(lead);
+};
+
+window.exportCrmPipeline = function() {
+    if (!currentCrmLeads.length) {
+        showToast("No leads in pipeline to export.", "error");
+        return;
+    }
+    const headers = ["Business Name", "Pipeline Stage", "Assignee", "Category", "City", "Phone", "Email", "Rating", "Reviews", "Website", "Google Maps URL"];
+    const rows = currentCrmLeads.map(l => [
+        `"${(l.Name || '').replace(/"/g, '""')}"`,
+        `"${(l.stage || 'cold').toUpperCase()}"`,
+        `"${(l.assignee || 'Unassigned').replace(/"/g, '""')}"`,
+        `"${(l.Category || '').replace(/"/g, '""')}"`,
+        `"${(l.City || '').replace(/"/g, '""')}"`,
+        `"${(l.Phone || '').replace(/"/g, '""')}"`,
+        `"${(l.Email || '').replace(/"/g, '""')}"`,
+        `"${l.Rating || ''}"`,
+        `"${l.ReviewCount || ''}"`,
+        `"${(l.Website || '').replace(/"/g, '""')}"`,
+        `"${(l.GoogleMapsUrl || '').replace(/"/g, '""')}"`
+    ]);
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(r => r.join(","))].join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `LeadSphere_CRM_Pipeline_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast("CRM Pipeline exported successfully to CSV!", "success");
+};
+
+function renderCrmKanban() {
+    const searchVal = (document.getElementById("crmSearchInput")?.value || "").toLowerCase().trim();
+    const assigneeVal = document.getElementById("crmAssigneeFilter")?.value || "all";
+    const team = getCrmTeam();
+
+    const filtered = currentCrmLeads.filter(lead => {
+        if (assigneeVal !== "all" && lead.assignee !== assigneeVal) return false;
+        if (searchVal) {
+            const haystack = `${lead.Name} ${lead.Category} ${lead.City} ${lead.Phone} ${lead.Email} ${lead.assignee}`.toLowerCase();
+            if (!haystack.includes(searchVal)) return false;
+        }
+        return true;
+    });
+
+    const total = filtered.length;
+    const cold = filtered.filter(l => l.stage === "cold");
+    const warm = filtered.filter(l => l.stage === "warm");
+    const hot = filtered.filter(l => l.stage === "hot");
+    const won = filtered.filter(l => l.stage === "won");
+
+    const elTotal = document.getElementById("crmMetricTotal");
+    const elCold = document.getElementById("crmMetricCold");
+    const elWarm = document.getElementById("crmMetricWarm");
+    const elHot = document.getElementById("crmMetricHot");
+    const elWon = document.getElementById("crmMetricWon");
+
+    if (elTotal) elTotal.textContent = total;
+    if (elCold) elCold.textContent = cold.length;
+    if (elWarm) elWarm.textContent = warm.length;
+    if (elHot) elHot.textContent = hot.length;
+    if (elWon) elWon.textContent = won.length;
+
+    const bCold = document.getElementById("badgeCountCold");
+    const bWarm = document.getElementById("badgeCountWarm");
+    const bHot = document.getElementById("badgeCountHot");
+    const bWon = document.getElementById("badgeCountWon");
+
+    if (bCold) bCold.textContent = cold.length;
+    if (bWarm) bWarm.textContent = warm.length;
+    if (bHot) bHot.textContent = hot.length;
+    if (bWon) bWon.textContent = won.length;
+
+    const renderCard = lead => {
+        const cleanPhone = (lead.Phone || "").replace(/[^0-9+]/g, "");
+        const waPhone = cleanPhone.replace(/^\+/, "");
+        const email = lead.Email || "";
+
+        return `
+        <div class="crm-lead-card" draggable="true" ondragstart="onCrmDragStart(event, '${escapeHtml(lead.id)}')" data-lead-id="${escapeHtml(lead.id)}">
+            <div class="crm-card-top">
+                <h4 class="crm-card-title">${escapeHtml(lead.Name)}</h4>
+                ${lead.Rating ? `
+                    <span class="crm-card-rating-badge">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+                        ${escapeHtml(lead.Rating)}
+                    </span>
+                ` : ''}
+            </div>
+
+            <span class="crm-card-category">${escapeHtml(lead.Category || "Business")}</span>
+
+            ${lead.City ? `
+                <div class="crm-card-meta-line">
+                    <svg class="inline-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                    <span>${escapeHtml(lead.City)}</span>
+                </div>
+            ` : ''}
+
+            ${lead.Phone ? `
+                <div class="crm-card-meta-line">
+                    <svg class="inline-icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    <span>${escapeHtml(lead.Phone)}</span>
+                </div>
+            ` : ''}
+
+            <div class="crm-card-actions">
+                ${cleanPhone ? `
+                    <a class="crm-btn-contact" href="tel:${cleanPhone}" title="Call ${escapeHtml(lead.Phone)}">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    </a>
+                    <a class="crm-btn-contact whatsapp" href="https://wa.me/${waPhone}" target="_blank" rel="noopener" title="WhatsApp Message">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                    </a>
+                ` : ''}
+
+                ${email ? `
+                    <a class="crm-btn-contact" href="mailto:${email}" title="Email ${escapeHtml(email)}">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,12 2,6"></polyline></svg>
+                    </a>
+                ` : ''}
+
+                <button type="button" class="crm-btn-pitch" onclick="openAiPitchForCrmLead('${escapeHtml(lead.id)}')">
+                    <svg class="inline-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    <span>1-Click Pitch</span>
+                </button>
+            </div>
+
+            <div class="crm-card-controls">
+                <div class="crm-card-assignee-wrap">
+                    <span>Assignee</span>
+                    <select class="crm-card-select" onchange="updateCrmLeadAssignee('${escapeHtml(lead.id)}', this.value)">
+                        ${team.map(m => `<option value="${escapeHtml(m)}" ${lead.assignee === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join("")}
+                    </select>
+                </div>
+                <div class="crm-card-stage-wrap">
+                    <span>Stage</span>
+                    <select class="crm-card-select" onchange="updateCrmLeadStage('${escapeHtml(lead.id)}', this.value)">
+                        <option value="cold" ${lead.stage === 'cold' ? 'selected' : ''}>❄️ Cold</option>
+                        <option value="warm" ${lead.stage === 'warm' ? 'selected' : ''}>🔥 Warm</option>
+                        <option value="hot" ${lead.stage === 'hot' ? 'selected' : ''}>⚡ Hot</option>
+                        <option value="won" ${lead.stage === 'won' ? 'selected' : ''}>🏆 Won</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        `;
+    };
+
+    const cCardsCold = document.getElementById("columnCardsCold");
+    const cCardsWarm = document.getElementById("columnCardsWarm");
+    const cCardsHot = document.getElementById("columnCardsHot");
+    const cCardsWon = document.getElementById("columnCardsWon");
+
+    if (cCardsCold) cCardsCold.innerHTML = cold.length ? cold.map(renderCard).join("") : '<div class="empty-column-msg" style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">No cold leads.<br>Drag leads here.</div>';
+    if (cCardsWarm) cCardsWarm.innerHTML = warm.length ? warm.map(renderCard).join("") : '<div class="empty-column-msg" style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">No warm leads.<br>Drag leads here.</div>';
+    if (cCardsHot) cCardsHot.innerHTML = hot.length ? hot.map(renderCard).join("") : '<div class="empty-column-msg" style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">No hot deals.<br>Drag leads here.</div>';
+    if (cCardsWon) cCardsWon.innerHTML = won.length ? won.map(renderCard).join("") : '<div class="empty-column-msg" style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">No closed deals.<br>Drag won deals here.</div>';
+
+    const tableBody = document.getElementById("crmTableBody");
+    if (tableBody) {
+        if (!filtered.length) {
+            tableBody.innerHTML = '<tr><td colspan="7" class="empty-state">No matching leads in pipeline.</td></tr>';
+        } else {
+            tableBody.innerHTML = filtered.map(lead => `
+                <tr>
+                    <td>
+                        <strong>${escapeHtml(lead.Name)}</strong>
+                        <br><small class="muted">${escapeHtml(lead.Category || "")}</small>
+                    </td>
+                    <td>
+                        ${lead.Phone ? `<div>${escapeHtml(lead.Phone)}</div>` : '<span class="muted">-</span>'}
+                        ${lead.Email ? `<small class="muted">${escapeHtml(lead.Email)}</small>` : ''}
+                    </td>
+                    <td>${escapeHtml(lead.City || "-")}</td>
+                    <td>
+                        <select class="crm-card-select" onchange="updateCrmLeadStage('${escapeHtml(lead.id)}', this.value)">
+                            <option value="cold" ${lead.stage === 'cold' ? 'selected' : ''}>❄️ Cold</option>
+                            <option value="warm" ${lead.stage === 'warm' ? 'selected' : ''}>🔥 Warm</option>
+                            <option value="hot" ${lead.stage === 'hot' ? 'selected' : ''}>⚡ Hot</option>
+                            <option value="won" ${lead.stage === 'won' ? 'selected' : ''}>🏆 Won</option>
+                        </select>
+                    </td>
+                    <td>
+                        <select class="crm-card-select" onchange="updateCrmLeadAssignee('${escapeHtml(lead.id)}', this.value)">
+                            ${team.map(m => `<option value="${escapeHtml(m)}" ${lead.assignee === m ? 'selected' : ''}>${escapeHtml(m)}</option>`).join("")}
+                        </select>
+                    </td>
+                    <td>
+                        <button type="button" class="crm-btn-pitch" onclick="openAiPitchForCrmLead('${escapeHtml(lead.id)}')">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                            <span>1-Click Pitch</span>
+                        </button>
+                    </td>
+                    <td>
+                        ${lead.Phone ? `<a href="tel:${lead.Phone.replace(/[^0-9+]/g, '')}" class="crm-btn-contact" title="Call"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg></a>` : ''}
+                    </td>
+                </tr>
+            `).join("");
+        }
+    }
+}
+
 async function setupSavedLeadsPage() {
     if (!pagePath.includes("/saved-leads")) return;
 
+    populateCrmAssigneeFilter();
+    await loadInitialCrmLeads();
+    renderCrmKanban();
+
     const fileList = document.getElementById("fileList");
     const fileListSummary = document.getElementById("fileListSummary");
-    if (!fileList) return;
-
-    const filesData = await loadSavedFiles();
-    renderPaginatedSavedFiles(fileList, fileListSummary, filesData.files || []);
+    if (fileList) {
+        const filesData = await loadSavedFiles();
+        renderPaginatedSavedFiles(fileList, fileListSummary, filesData.files || []);
+    }
 }
 
 function setupSettings(session) {

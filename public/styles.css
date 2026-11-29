@@ -3316,3 +3316,482 @@ body.dark-mode .auth-form input,
     }
 }
 
+/* ==========================================================
+   LEAD MANAGEMENT SYSTEM & CRM KANBAN PIPELINE
+   ========================================================== */
+
+.crm-metrics-strip {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.crm-metric-pill {
+    flex: 1;
+    min-width: 160px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface-card, #ffffff);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 14px;
+    padding: 12px 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.crm-metric-pill:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+.crm-metric-pill .metric-icon-wrap {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: var(--surface-soft, #f1f5f9);
+}
+
+.crm-metric-pill.total .metric-icon-wrap { background: rgba(99, 102, 241, 0.12); color: #4f46e5; }
+.crm-metric-pill.cold .metric-icon-wrap { background: rgba(2, 132, 199, 0.12); color: #0284c7; }
+.crm-metric-pill.warm .metric-icon-wrap { background: rgba(245, 158, 11, 0.12); color: #d97706; }
+.crm-metric-pill.hot .metric-icon-wrap { background: rgba(225, 29, 72, 0.12); color: #e11d48; }
+.crm-metric-pill.won .metric-icon-wrap { background: rgba(16, 185, 129, 0.12); color: #059669; }
+
+.crm-metric-pill .metric-num {
+    display: block;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--text);
+}
+
+.crm-metric-pill .metric-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+/* ─── CRM Toolbar ─── */
+.crm-toolbar-panel {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: var(--surface-card, #ffffff);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 14px;
+    padding: 10px 14px;
+    margin-bottom: 20px;
+}
+
+.crm-toolbar-left, .crm-toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.crm-view-switcher {
+    display: flex;
+    background: var(--surface-soft, #f1f5f9);
+    padding: 3px;
+    border-radius: 10px;
+}
+
+.crm-view-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted, #64748b);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.crm-view-btn.active {
+    background: var(--surface, #ffffff);
+    color: var(--text, #0f172a);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.crm-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-soft, #f1f5f9);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 10px;
+    padding: 6px 12px;
+    min-width: 240px;
+}
+
+.crm-search-box input {
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    outline: none;
+    color: var(--text);
+    width: 100%;
+}
+
+.crm-assignee-filter-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.crm-assignee-filter-group select {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    outline: none;
+}
+
+/* ─── Kanban Board Grid ─── */
+.crm-kanban-board-wrapper {
+    width: 100%;
+    margin-bottom: 30px;
+}
+
+.crm-kanban-board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.crm-column {
+    background: var(--surface-soft, #f8fafc);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+    max-height: calc(100vh - 230px);
+    transition: all 0.2s ease;
+}
+
+.crm-column.drag-over {
+    background: rgba(99, 102, 241, 0.06) !important;
+    border: 2px dashed #4f46e5 !important;
+    transform: scale(1.008);
+}
+
+.crm-column-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line, #e2e8f0);
+    background: var(--surface-card, #ffffff);
+    border-radius: 16px 16px 0 0;
+}
+
+.column-title-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+
+.column-title-badge h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--text);
+}
+
+.stage-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.stage-dot.dot-cold { background: #0284c7; box-shadow: 0 0 8px rgba(2, 132, 199, 0.5); }
+.stage-dot.dot-warm { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
+.stage-dot.dot-hot { background: #e11d48; box-shadow: 0 0 8px rgba(225, 29, 72, 0.5); }
+.stage-dot.dot-won { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.5); }
+
+.column-count-badge {
+    background: var(--surface-soft, #f1f5f9);
+    color: var(--muted, #64748b);
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-left: auto;
+}
+
+.column-hint {
+    font-size: 11px;
+    color: var(--muted, #94a3b8);
+}
+
+.crm-column-cards {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 400px;
+}
+
+/* ─── CRM Lead Card (Pick & Drop) ─── */
+.crm-lead-card {
+    background: var(--surface-card, #ffffff);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    cursor: grab;
+    transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+    user-select: none;
+    position: relative;
+}
+
+.crm-lead-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.08);
+    border-color: rgba(99, 102, 241, 0.35);
+}
+
+.crm-lead-card:active {
+    cursor: grabbing;
+}
+
+.crm-lead-card.dragging {
+    opacity: 0.45;
+    transform: scale(0.97);
+}
+
+.crm-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.crm-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+    margin: 0;
+    word-break: break-word;
+}
+
+.crm-card-category {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 6px;
+    display: block;
+}
+
+.crm-card-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.crm-card-rating-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(245, 158, 11, 0.1);
+    color: #b45309;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.crm-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    flex-wrap: wrap;
+}
+
+.crm-btn-contact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.crm-btn-contact:hover {
+    background: var(--surface-soft);
+    color: var(--accent);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.crm-btn-contact.whatsapp:hover {
+    color: #059669;
+    border-color: #059669;
+    background: rgba(5, 150, 105, 0.08);
+}
+
+.crm-btn-pitch {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #ffffff;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.crm-btn-pitch:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+}
+
+/* Card Footer Controls: Assignee & Stage Dropdowns */
+.crm-card-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 11px;
+}
+
+.crm-card-assignee-wrap, .crm-card-stage-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.crm-card-assignee-wrap span, .crm-card-stage-wrap span {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+}
+
+.crm-card-select {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 3px 6px;
+    font-size: 11px;
+    background: var(--surface-soft);
+    color: var(--text);
+    outline: none;
+    font-weight: 500;
+}
+
+/* Dark Mode Support for CRM */
+body.dark-mode .crm-metric-pill,
+[data-theme="dark"] .crm-metric-pill,
+body.dark-mode .crm-toolbar-panel,
+[data-theme="dark"] .crm-toolbar-panel,
+body.dark-mode .crm-column-header,
+[data-theme="dark"] .crm-column-header,
+body.dark-mode .crm-lead-card,
+[data-theme="dark"] .crm-lead-card {
+    background: #0f172a !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.dark-mode .crm-column,
+[data-theme="dark"] .crm-column,
+body.dark-mode .crm-search-box,
+[data-theme="dark"] .crm-search-box,
+body.dark-mode .crm-view-switcher,
+[data-theme="dark"] .crm-view-switcher,
+body.dark-mode .column-count-badge,
+[data-theme="dark"] .column-count-badge,
+body.dark-mode .crm-btn-contact,
+[data-theme="dark"] .crm-btn-contact,
+body.dark-mode .crm-card-select,
+[data-theme="dark"] .crm-card-select {
+    background: #1e293b !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #f8fafc !important;
+}
+
+body.dark-mode .crm-view-btn.active,
+[data-theme="dark"] .crm-view-btn.active {
+    background: #334155 !important;
+    color: #ffffff !important;
+}
+
+/* Responsive Kanban for Tablets & Mobile */
+@media (max-width: 960px) {
+    .crm-kanban-board {
+        grid-template-columns: repeat(4, 280px);
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 14px;
+    }
+    .crm-column {
+        max-height: 70vh;
+    }
+}
+
+@media (max-width: 600px) {
+    .crm-metrics-strip {
+        gap: 8px;
+    }
+    .crm-metric-pill {
+        min-width: calc(50% - 4px);
+        padding: 10px 12px;
+    }
+    .crm-toolbar-panel {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .crm-search-box {
+        width: 100%;
+        min-width: 0;
+    }
+    .crm-toolbar-right {
+        justify-content: space-between;
+    }
+}
+

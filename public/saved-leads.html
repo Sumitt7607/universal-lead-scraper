@@ -53,8 +53,9 @@
         <main class="workspace">
             <header class="page-header">
                 <div>
-                    <div class="eyebrow-chip">Archive</div>
-                    <h1>Saved Lead Files</h1>
+                    <div class="eyebrow-chip">Lead Management System</div>
+                    <h1>CRM Pipeline &amp; Lead Management</h1>
+                    <p class="subtext compact">Assign extracted leads to team members, qualify prospects, and drag &amp; drop across Cold, Warm, Hot, and Closed deals.</p>
                 </div>
                 <div class="user-chip">
                     <span id="userInitials" class="user-avatar">LS</span>
@@ -65,7 +66,183 @@
                 </div>
             </header>
 
-            <section class="saved-leads-page-grid">
+            <!-- CRM Pipeline Metric Cards -->
+            <section class="crm-metrics-strip">
+                <div class="crm-metric-pill total">
+                    <div class="metric-icon-wrap">
+                        <svg class="section-icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                    </div>
+                    <div>
+                        <span class="metric-num" id="crmMetricTotal">0</span>
+                        <span class="metric-lbl">Total in Pipeline</span>
+                    </div>
+                </div>
+                <div class="crm-metric-pill cold">
+                    <div class="metric-icon-wrap cold-glow">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M4.93 19.07l14.14-14.14"></path></svg>
+                    </div>
+                    <div>
+                        <span class="metric-num" id="crmMetricCold">0</span>
+                        <span class="metric-lbl">Cold Prospects</span>
+                    </div>
+                </div>
+                <div class="crm-metric-pill warm">
+                    <div class="metric-icon-wrap warm-glow">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>
+                    </div>
+                    <div>
+                        <span class="metric-num" id="crmMetricWarm">0</span>
+                        <span class="metric-lbl">Warm Follow-ups</span>
+                    </div>
+                </div>
+                <div class="crm-metric-pill hot">
+                    <div class="metric-icon-wrap hot-glow">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    </div>
+                    <div>
+                        <span class="metric-num" id="crmMetricHot">0</span>
+                        <span class="metric-lbl">Hot Deals</span>
+                    </div>
+                </div>
+                <div class="crm-metric-pill won">
+                    <div class="metric-icon-wrap won-glow">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
+                    </div>
+                    <div>
+                        <span class="metric-num" id="crmMetricWon">0</span>
+                        <span class="metric-lbl">Closed &amp; Won</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CRM Navigation & Filter Bar -->
+            <section class="crm-toolbar-panel">
+                <div class="crm-toolbar-left">
+                    <div class="crm-view-switcher" role="tablist">
+                        <button type="button" class="crm-view-btn active" id="btnViewKanban" onclick="switchCrmView('kanban')">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="18" rx="1"></rect><rect x="14" y="3" width="7" height="11" rx="1"></rect></svg>
+                            <span>Kanban Board</span>
+                        </button>
+                        <button type="button" class="crm-view-btn" id="btnViewTable" onclick="switchCrmView('table')">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                            <span>Table View</span>
+                        </button>
+                        <button type="button" class="crm-view-btn" id="btnViewFiles" onclick="switchCrmView('files')">
+                            <svg class="inline-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+                            <span>Excel Files</span>
+                        </button>
+                    </div>
+
+                    <div class="crm-search-box">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        <input type="text" id="crmSearchInput" placeholder="Filter by business, phone, city..." oninput="onCrmFilterChange()">
+                    </div>
+                </div>
+
+                <div class="crm-toolbar-right">
+                    <div class="crm-assignee-filter-group">
+                        <label for="crmAssigneeFilter">Assignee:</label>
+                        <select id="crmAssigneeFilter" onchange="onCrmFilterChange()">
+                            <option value="all">All Team Members</option>
+                            <option value="Unassigned">Unassigned</option>
+                        </select>
+                    </div>
+
+                    <button type="button" class="ghost-button" onclick="promptAddTeamMember()">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="23" y1="11" x2="17" y2="11"></line></svg>
+                        <span>Add Member</span>
+                    </button>
+
+                    <button type="button" class="primary-button" style="background:#4f46e5;color:#fff;border-radius:10px;padding:8px 16px;" onclick="exportCrmPipeline()">
+                        <svg class="inline-icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Export CRM</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- View 1: Interactive Pick & Drop Kanban Board -->
+            <section id="crmKanbanView" class="crm-kanban-board-wrapper">
+                <div class="crm-kanban-board">
+                    <!-- Column 1: Cold Leads -->
+                    <div class="crm-column col-cold" data-stage="cold" ondragover="onCrmDragOver(event)" ondragleave="onCrmDragLeave(event)" ondrop="onCrmDrop(event, 'cold')">
+                        <div class="crm-column-header">
+                            <div class="column-title-badge">
+                                <span class="stage-dot dot-cold"></span>
+                                <h3>Cold Leads</h3>
+                                <span class="column-count-badge" id="badgeCountCold">0</span>
+                            </div>
+                            <span class="column-hint">New prospects &bull; Drag here</span>
+                        </div>
+                        <div class="crm-column-cards" id="columnCardsCold"></div>
+                    </div>
+
+                    <!-- Column 2: Warm Leads -->
+                    <div class="crm-column col-warm" data-stage="warm" ondragover="onCrmDragOver(event)" ondragleave="onCrmDragLeave(event)" ondrop="onCrmDrop(event, 'warm')">
+                        <div class="crm-column-header">
+                            <div class="column-title-badge">
+                                <span class="stage-dot dot-warm"></span>
+                                <h3>Warm Leads</h3>
+                                <span class="column-count-badge" id="badgeCountWarm">0</span>
+                            </div>
+                            <span class="column-hint">In conversation &bull; Drag here</span>
+                        </div>
+                        <div class="crm-column-cards" id="columnCardsWarm"></div>
+                    </div>
+
+                    <!-- Column 3: Hot Deals -->
+                    <div class="crm-column col-hot" data-stage="hot" ondragover="onCrmDragOver(event)" ondragleave="onCrmDragLeave(event)" ondrop="onCrmDrop(event, 'hot')">
+                        <div class="crm-column-header">
+                            <div class="column-title-badge">
+                                <span class="stage-dot dot-hot"></span>
+                                <h3>Hot Deals</h3>
+                                <span class="column-count-badge" id="badgeCountHot">0</span>
+                            </div>
+                            <span class="column-hint">Meeting booked &bull; Drag here</span>
+                        </div>
+                        <div class="crm-column-cards" id="columnCardsHot"></div>
+                    </div>
+
+                    <!-- Column 4: Closed / Won -->
+                    <div class="crm-column col-won" data-stage="won" ondragover="onCrmDragOver(event)" ondragleave="onCrmDragLeave(event)" ondrop="onCrmDrop(event, 'won')">
+                        <div class="crm-column-header">
+                            <div class="column-title-badge">
+                                <span class="stage-dot dot-won"></span>
+                                <h3>Closed / Won</h3>
+                                <span class="column-count-badge" id="badgeCountWon">0</span>
+                            </div>
+                            <span class="column-hint">Converted deals &bull; Drag here</span>
+                        </div>
+                        <div class="crm-column-cards" id="columnCardsWon"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- View 2: Lead Management Table View (Hidden by default) -->
+            <section id="crmTableView" class="crm-table-view-wrapper hidden">
+                <div class="panel">
+                    <div class="table-container">
+                        <table class="lead-table crm-custom-table" id="crmCustomTable">
+                            <thead>
+                                <tr>
+                                    <th>Business</th>
+                                    <th>Contact Info</th>
+                                    <th>City / Area</th>
+                                    <th>Pipeline Stage</th>
+                                    <th>Assignee</th>
+                                    <th>AI Outreach</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="crmTableBody">
+                                <tr><td colspan="7" class="empty-state">Loading leads...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- View 3: Excel Files Archive (Original view, togglable) -->
+            <section id="crmFilesView" class="crm-files-view-wrapper hidden">
                 <div class="panel files-block">
                     <div class="section-head">
                         <div>
