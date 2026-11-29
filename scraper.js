@@ -12,8 +12,6 @@ const {
     getDatabaseSearches,
     getDatabaseSummary,
     getExportColumns,
-    inferLeadContextFromFileName,
-    initMongoDB,
     readDatabase,
     readExistingLeads,
     recordSearchInDatabase,
@@ -508,8 +506,8 @@ function resolveScrapeOptions(rawOptions = {}) {
         browserLaunchTimeoutMs: Math.floor(parsePositiveNumber(rawOptions.browserLaunchTimeoutMs || process.env.SCRAPE_BROWSER_LAUNCH_TIMEOUT_MS, 120000)),
         headless: ["true", "1", "yes"].includes(String(headlessValue).trim().toLowerCase()),
         strictCityFilter: ["true", "1", "yes"].includes(String(strictCityValue).trim().toLowerCase()),
-        searchConcurrency: Math.floor(parsePositiveNumber(rawOptions.searchConcurrency || process.env.SCRAPE_SEARCH_CONCURRENCY, (Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.LOW_MEMORY) ? 1 : (mode === "max" ? 6 : 3)))),
-        detailConcurrency: Math.floor(parsePositiveNumber(rawOptions.detailConcurrency || process.env.SCRAPE_DETAIL_CONCURRENCY, (Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.LOW_MEMORY) ? 1 : (mode === "max" ? 16 : 6)))),
+        searchConcurrency: Math.floor(parsePositiveNumber(rawOptions.searchConcurrency || process.env.SCRAPE_SEARCH_CONCURRENCY, mode === "max" ? 6 : 3)),
+        detailConcurrency: Math.floor(parsePositiveNumber(rawOptions.detailConcurrency || process.env.SCRAPE_DETAIL_CONCURRENCY, mode === "max" ? 16 : 6)),
         detailOpenAttemptsPerTry: Math.floor(parsePositiveNumber(rawOptions.detailOpenAttemptsPerTry || process.env.SCRAPE_DETAIL_OPEN_ATTEMPTS_PER_TRY, mode === "max" ? 1 : 3)),
         detailNavigationTimeoutMs: Math.floor(parsePositiveNumber(rawOptions.detailNavigationTimeoutMs || process.env.SCRAPE_DETAIL_NAVIGATION_TIMEOUT_MS, mode === "max" ? 7000 : 25000)),
         failedLinkRetries: Math.floor(parseNonNegativeNumber(rawOptions.failedLinkRetries || process.env.SCRAPE_FAILED_LINK_RETRIES, mode === "max" ? 0 : 2)),
@@ -550,16 +548,8 @@ function getBrowserLaunchOptions(options, overrides = {}) {
             "--no-sandbox",
             "--disable-setuid-sandbox",
             "--disable-dev-shm-usage",
-            "--disable-accelerated-2d-canvas",
-            "--no-first-run",
-            "--no-zygote",
-            "--single-process",
-            "--disable-gpu",
             "--disable-extensions",
-            "--disable-background-networking",
-            "--disable-default-apps",
-            "--mute-audio",
-            "--js-flags=--max-old-space-size=256"
+            "--disable-gpu"
         ],
         ...overrides
     };
@@ -1790,22 +1780,13 @@ function buildExportFromLeadFile(format, fileName, filters = {}) {
     const lowerName = safeName.toLowerCase();
     const filePath = getLeadFilePath(safeName);
 
-    let rawLeads = [];
-    if (fs.existsSync(filePath)) {
-        rawLeads = readExistingLeads(filePath);
-    } else {
-        const context = inferLeadContextFromFileName(safeName);
-        if (context.business || context.city) {
-            rawLeads = getDatabaseLeads({ business: context.business, city: context.city });
-        }
-        if (!rawLeads || !rawLeads.length) {
-            rawLeads = getDatabaseLeads(filters);
-        }
-        if (!rawLeads || !rawLeads.length) {
-            rawLeads = getDatabaseLeads({});
-        }
+    if ((!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".csv")) || !fs.existsSync(filePath)) {
+        const error = new Error("File not found");
+        error.statusCode = 404;
+        throw error;
     }
 
+    const rawLeads = readExistingLeads(filePath);
     let columns = getExportColumns(rawLeads);
     if (Array.isArray(filters.fields) && filters.fields.length) {
         const requestedColumns = new Set(["Business", "City", "Name", ...filters.fields]);
@@ -2114,56 +2095,23 @@ function listLeadFiles() {
     getDatabaseSummary();
     ensureLeadDetailDir();
 
-    const fileMap = new Map();
+    return fs.readdirSync(LEAD_DETAIL_DIR)
+        .filter(fileName => {
+            const lowerName = fileName.toLowerCase();
+            return lowerName.endsWith(".xlsx") || lowerName.endsWith(".csv");
+        })
+        .map(fileName => {
+            const filePath = getLeadFilePath(fileName);
+            const stats = fs.statSync(filePath);
 
-    try {
-        fs.readdirSync(LEAD_DETAIL_DIR)
-            .filter(fileName => {
-                const lowerName = fileName.toLowerCase();
-                return (lowerName.endsWith(".xlsx") || lowerName.endsWith(".csv")) && !fileName.startsWith("~$");
-            })
-            .forEach(fileName => {
-                try {
-                    const filePath = getLeadFilePath(fileName);
-                    const stats = fs.statSync(filePath);
-                    fileMap.set(fileName, {
-                        name: fileName,
-                        size: stats.size,
-                        sizeLabel: formatFileSize(stats.size),
-                        updatedAt: stats.mtime.toISOString()
-                    });
-                } catch (_) {}
-            });
-    } catch (_) {}
-
-    try {
-        const database = readDatabase();
-        if (database && Array.isArray(database.searches)) {
-            for (const search of database.searches) {
-                const fileName = search.fileName || (search.business && search.city ? `${search.business}_${search.city}.xlsx` : "leads.xlsx");
-                if (!fileMap.has(fileName)) {
-                    const leadCount = Number(search.totalLeads || 0);
-                    fileMap.set(fileName, {
-                        name: fileName,
-                        size: Math.max(1024, leadCount * 1200),
-                        sizeLabel: leadCount > 0 ? `${leadCount} leads` : "Available to download",
-                        updatedAt: search.finishedAt || search.startedAt || search.createdAt || new Date().toISOString()
-                    });
-                }
-            }
-        }
-
-        if (fileMap.size === 0 && database && Array.isArray(database.leads) && database.leads.length > 0) {
-            fileMap.set("all_leads.xlsx", {
-                name: "all_leads.xlsx",
-                size: database.leads.length * 1200,
-                sizeLabel: `${database.leads.length} leads`,
-                updatedAt: database.updatedAt || new Date().toISOString()
-            });
-        }
-    } catch (_) {}
-
-    return [...fileMap.values()].sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+            return {
+                name: fileName,
+                size: stats.size,
+                sizeLabel: formatFileSize(stats.size),
+                updatedAt: stats.mtime.toISOString()
+            };
+        })
+        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
 function serveStaticFile(res, requestedPath) {
@@ -2452,15 +2400,6 @@ async function collectLinksFromSearch(page, target, linkMap, options) {
         timeout: options.navigationTimeoutMs
     });
 
-    // Auto-dismiss Google consent overlay if it appears in datacenter regions
-    try {
-        const consentBtn = await page.$('form[action*="consent"] button, button[aria-label*="Accept all"], button[aria-label*="Agree"], button[jsname="b3VHJd"]');
-        if (consentBtn) {
-            await consentBtn.click().catch(() => {});
-            await delay(800);
-        }
-    } catch (_) {}
-
     const before = linkMap.size;
     let links = [];
     let scrollInfo = { count: 0, rounds: 0, reachedEnd: false };
@@ -2593,20 +2532,7 @@ async function configureMapsPage(page, options = {}) {
     page.setDefaultNavigationTimeout(navigationTimeoutMs);
     page.setDefaultTimeout(feedTimeoutMs);
 
-    // Desktop Chrome user-agent to prevent HeadlessChrome blocking from datacenter IPs
-    await page.setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36").catch(() => {});
-    await page.setExtraHTTPHeaders({
-        "Accept-Language": "en-US,en;q=0.9"
-    }).catch(() => {});
-
-    // Set Google consent cookies to automatically bypass "Before you continue to Google Maps" modal in cloud datacenters
-    await page.setCookie(
-        { name: "SOCS", value: "CAESHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzIaAmVuIAEaBgiAo_CmBg", domain: ".google.com", path: "/" },
-        { name: "CONSENT", value: "YES+cb.20230531-04-p0.en+FX+999", domain: ".google.com", path: "/" }
-    ).catch(() => {});
-
     await page.evaluateOnNewDocument(() => {
-        Object.defineProperty(navigator, "webdriver", { get: () => undefined });
         window.open = url => {
             if (url) window.location.href = url;
             return window;
@@ -3020,23 +2946,13 @@ async function scrapeLeads(business, city, rawOptions = {}) {
             lastSaveAt = Date.now();
         };
 
-        const isLowMemory = Boolean(process.env.RENDER || process.env.RENDER_EXTERNAL_HOSTNAME || process.env.LOW_MEMORY);
-
-        const launchDetailBrowser = async () => {
-            if (isLowMemory && isBrowserConnected(browser)) {
-                return browser;
-            }
-            return await puppeteer.launch(getBrowserLaunchOptions(scrapeOptions, {
-                headless: true,
-                defaultViewport: { width: 1366, height: 900 }
-            }));
-        };
-
+        const launchDetailBrowser = async () => await puppeteer.launch(getBrowserLaunchOptions(scrapeOptions, {
+            headless: true,
+            defaultViewport: { width: 1366, height: 900 }
+        }));
         const createDetailPage = async () => {
             if (!isBrowserConnected(detailBrowser)) {
-                if (detailBrowser && detailBrowser !== browser) {
-                    await closeBrowserQuietly(detailBrowser, "detail-browser");
-                }
+                await closeBrowserQuietly(detailBrowser, "detail-browser");
                 detailBrowser = await launchDetailBrowser();
             }
 
@@ -3046,9 +2962,7 @@ async function scrapeLeads(business, city, rawOptions = {}) {
                 if (!isRecoverablePuppeteerPageError(error)) throw error;
 
                 console.warn(`[detail-browser] Restarting after browser connection error: ${error.message}`);
-                if (detailBrowser && detailBrowser !== browser) {
-                    await closeBrowserQuietly(detailBrowser, "detail-browser");
-                }
+                await closeBrowserQuietly(detailBrowser, "detail-browser");
                 detailBrowser = await launchDetailBrowser();
                 return await createConfiguredMapsPage(detailBrowser, scrapeOptions);
             }
@@ -3678,9 +3592,7 @@ async function scrapeLeads(business, city, rawOptions = {}) {
     } finally {
         flushActiveScrape();
         activeScrapeState = null;
-        if (detailBrowser && detailBrowser !== browser) {
-            await closeBrowserQuietly(detailBrowser, "detail-browser");
-        }
+        await closeBrowserQuietly(detailBrowser, "detail-browser");
         await closeBrowserQuietly(browser, "maps-browser");
     }
 }
@@ -3970,45 +3882,26 @@ async function handleRequest(req, res) {
             return;
         }
 
-        const fileName = path.basename(url.searchParams.get("file") || "leads.xlsx");
+        const fileName = path.basename(url.searchParams.get("file") || "");
         const filePath = getLeadFilePath(fileName);
         const lowerName = fileName.toLowerCase();
 
-        if (fs.existsSync(filePath)) {
-            const contentType = lowerName.endsWith(".csv")
-                ? "text/csv; charset=utf-8"
-                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-            res.writeHead(200, {
-                "Content-Type": contentType,
-                "Content-Disposition": `attachment; filename="${fileName}"`
-            });
-            fs.createReadStream(filePath).pipe(res);
+        if ((!lowerName.endsWith(".xlsx") && !lowerName.endsWith(".csv")) || !fs.existsSync(filePath)) {
+            res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+            res.end("File not found");
             return;
         }
 
-        // Virtualized export: Dynamically build file from database leads so it never 404s
-        const exportFormat = lowerName.endsWith(".csv") ? "csv" : "xlsx";
-        try {
-            const exportData = buildExportFromLeadFile(exportFormat, fileName);
-            const { buffer, leads } = exportData;
-            const contentType = exportFormat === "csv"
-                ? "text/csv; charset=utf-8"
-                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        const contentType = lowerName.endsWith(".csv")
+            ? "text/csv; charset=utf-8"
+            : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-            res.writeHead(200, {
-                "Content-Type": contentType,
-                "Content-Length": buffer.length,
-                "Content-Disposition": `attachment; filename="${fileName}"`,
-                "X-Lead-Count": String(leads.length)
-            });
-            res.end(buffer);
-            return;
-        } catch (dynError) {
-            res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-            res.end("Export generation error: " + dynError.message);
-            return;
-        }
+        res.writeHead(200, {
+            "Content-Type": contentType,
+            "Content-Disposition": `attachment; filename="${fileName}"`
+        });
+        fs.createReadStream(filePath).pipe(res);
+        return;
     }
 
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
@@ -4081,5 +3974,4 @@ process.on("unhandledRejection", reason => {
     try { flushActiveScrape(); } catch (_) {}
 });
 
-initMongoDB().catch(err => console.warn("[DB INIT ERROR]:", err.message));
 startServer(PORT);

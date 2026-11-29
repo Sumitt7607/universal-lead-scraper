@@ -1,10 +1,6 @@
 const fs = require("fs");
 const path = require("path");
 const XLSX = require("xlsx");
-let MongoClient = null;
-try {
-    MongoClient = require("mongodb").MongoClient;
-} catch (_) {}
 
 const DATA_DIR = path.join(__dirname, "data");
 const DB_PATH = path.join(DATA_DIR, "leads-db.json");
@@ -30,111 +26,6 @@ let databaseCache = null;
 let databaseCacheSignature = "";
 let importCache = null;
 let importCacheCheckedAt = 0;
-
-let mongoClient = null;
-let mongoDb = null;
-let mongoConnected = false;
-
-async function initMongoDB() {
-    const uri = process.env.MONGODB_URI || process.env.MONGO_URI || process.env.MONGODB_URL;
-    if (!uri) {
-        console.log("[DATABASE] No MONGODB_URI provided. Running in local JSON database mode.");
-        return;
-    }
-
-    if (!MongoClient) {
-        console.warn("[DATABASE] mongodb driver not found, staying in local JSON mode.");
-        return;
-    }
-
-    try {
-        console.log("[DATABASE] Connecting to MongoDB Atlas...");
-        mongoClient = new MongoClient(uri, {
-            serverSelectionTimeoutMS: 5000,
-            connectTimeoutMS: 10000
-        });
-        await mongoClient.connect();
-        let dbName = process.env.MONGODB_DB_NAME || "leadsphere";
-        try {
-            const parsedUri = new URL(uri.replace("mongodb+srv://", "https://").replace("mongodb://", "http://"));
-            const uriDb = parsedUri.pathname.replace(/^\//, "").trim();
-            if (uriDb) {
-                dbName = uriDb.toLowerCase();
-            }
-        } catch (_) {}
-        mongoDb = mongoClient.db(dbName);
-        mongoConnected = true;
-        console.log(`[DATABASE] Connected to MongoDB Atlas (database: ${dbName})!`);
-
-        await syncWithMongoDB();
-    } catch (err) {
-        console.warn("[DATABASE] MongoDB connection failed, staying in local JSON mode:", err.message);
-        mongoConnected = false;
-    }
-}
-
-async function syncWithMongoDB() {
-    if (!mongoConnected || !mongoDb) return;
-
-    try {
-        const leadsCol = mongoDb.collection("leads");
-        const searchesCol = mongoDb.collection("searches");
-
-        const remoteCount = await leadsCol.countDocuments();
-        const localDb = readDatabase();
-
-        if (remoteCount > 0) {
-            console.log(`[DATABASE] Syncing ${remoteCount} leads from MongoDB Atlas...`);
-            const remoteLeads = await leadsCol.find({}).limit(50000).toArray();
-            upsertLeadsInDatabase(localDb, remoteLeads);
-
-            const remoteSearches = await searchesCol.find({}).sort({ createdAt: -1 }).limit(200).toArray();
-            if (remoteSearches.length > 0) {
-                localDb.searches = remoteSearches;
-            }
-            writeDatabase(localDb);
-            console.log(`[DATABASE] Sync complete. Local database has ${localDb.leads.length} leads.`);
-        } else if (localDb.leads.length > 0) {
-            console.log(`[DATABASE] Uploading ${localDb.leads.length} initial leads to MongoDB Atlas...`);
-            const bulkOps = localDb.leads.map(lead => ({
-                updateOne: {
-                    filter: { id: lead.id },
-                    update: { $set: lead },
-                    upsert: true
-                }
-            }));
-
-            for (let i = 0; i < bulkOps.length; i += 1000) {
-                await leadsCol.bulkWrite(bulkOps.slice(i, i + 1000));
-            }
-
-            if (localDb.searches.length > 0) {
-                await searchesCol.insertMany(localDb.searches).catch(() => {});
-            }
-            console.log("[DATABASE] Upload to MongoDB Atlas complete.");
-        }
-    } catch (err) {
-        console.warn("[DATABASE] MongoDB sync error:", err.message);
-    }
-}
-
-function saveToMongoAsync(leads) {
-    if (!mongoConnected || !mongoDb || !leads || !leads.length) return;
-    const leadsCol = mongoDb.collection("leads");
-    const bulkOps = leads.map(lead => ({
-        updateOne: {
-            filter: { id: lead.id },
-            update: { $set: lead },
-            upsert: true
-        }
-    }));
-    leadsCol.bulkWrite(bulkOps).catch(err => console.warn("[DATABASE] MongoDB async save error:", err.message));
-}
-
-function saveSearchToMongoAsync(search) {
-    if (!mongoConnected || !mongoDb || !search) return;
-    mongoDb.collection("searches").insertOne(search).catch(err => console.warn("[DATABASE] MongoDB search async error:", err.message));
-}
 
 function getFileSignature(filePath) {
     try {
@@ -362,7 +253,6 @@ function saveLeadToDatabase(lead, context = {}) {
 
     if (result.changed) {
         writeDatabase(database);
-        saveToMongoAsync([lead]);
     }
 
     return result.leadIds[0] || "";
@@ -370,15 +260,13 @@ function saveLeadToDatabase(lead, context = {}) {
 
 function recordSearchInDatabase(search) {
     const database = readDatabase();
-    const entry = {
+    database.searches.unshift({
         id: `search_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
         ...search,
         createdAt: new Date().toISOString()
-    };
-    database.searches.unshift(entry);
+    });
     database.searches = database.searches.slice(0, 200);
     writeDatabase(database);
-    saveSearchToMongoAsync(entry);
 }
 
 function importLeadFilesIntoDatabase() {
@@ -451,13 +339,6 @@ function getDatabaseLeads(filters = {}) {
         .sort((a, b) => String(a.Name || "").localeCompare(String(b.Name || "")));
 }
 
-function isJunkExportColumn(col) {
-    if (!col || typeof col !== "string") return true;
-    const trimmed = col.trim();
-    if (!trimmed || trimmed.startsWith("_") || trimmed.startsWith("Detail") || trimmed.startsWith("__EMPTY")) return true;
-    return false;
-}
-
 function getExportColumns(leads = []) {
     const columns = [...EXPORT_COLUMNS];
     const knownColumns = new Set(columns);
@@ -465,7 +346,7 @@ function getExportColumns(leads = []) {
 
     for (const lead of leads) {
         for (const column of Object.keys(lead || {})) {
-            if (INTERNAL_COLUMNS.has(column) || REMOVED_LEAD_COLUMNS.has(column) || isJunkExportColumn(column) || knownColumns.has(column) || aliasColumns.has(column)) continue;
+            if (INTERNAL_COLUMNS.has(column) || REMOVED_LEAD_COLUMNS.has(column) || knownColumns.has(column) || aliasColumns.has(column)) continue;
             knownColumns.add(column);
             columns.push(column);
         }
@@ -501,8 +382,6 @@ module.exports = {
     getDatabaseSearches,
     getDatabaseSummary,
     getExportColumns,
-    inferLeadContextFromFileName,
-    initMongoDB,
     normalizeLeadValue,
     readDatabase,
     readExistingLeads,
